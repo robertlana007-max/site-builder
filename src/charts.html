@@ -503,11 +503,11 @@ function transform(raw) {
 }
 function ntSoon() { if (!ntT) ntT = setTimeout(function () { ntT = 0; if (!rawB || full) return; var n0 = bars.length, atEnd = V.right >= n0 - 1; bars = transform(rawB); if (atEnd) V.right += bars.length - n0; recalc(); dirty(); }, 300); }
 function applyK(k) {
-  if (rawB) { var rn = rawB.length, rl = rawB[rn - 1]; if (!rl) return; if (k.t === rl.t) rawB[rn - 1] = k; else if (k.t > rl.t) rawB.push(k); else return; checkAlerts(S.sym, rl.c, k.c); checkPaper(S.sym, k.c); tick[S.sym] = tick[S.sym] || {}; tick[S.sym].c = k.c; ntSoon(); dirty(); return; }
+  if (rawB) { var rn = rawB.length, rl = rawB[rn - 1]; if (!rl) return; if (k.t === rl.t) rawB[rn - 1] = k; else if (k.t > rl.t) rawB.push(k); else return; checkAlerts(S.sym, rl.c, k.c); checkPaper(S.sym, k.c); tick[S.sym] = tick[S.sym] || {}; tick[S.sym].c = k.c; ntSoon(); dirtySoft(); return; }
   if (full) { var fl = full[full.length - 1]; if (k.t === fl.t) full[full.length - 1] = k; else if (k.t > fl.t) full.push(k); return; }
   var n = bars.length; if (!n) return; var last = bars[n - 1];
   if (k.t === last.t) bars[n - 1] = k; else if (k.t > last.t) { bars.push(k); if (V.right >= n - 1) V.right += 1; } else return;
-  checkAlerts(S.sym, last.c, k.c); checkPaper(S.sym, k.c); tick[S.sym] = tick[S.sym] || {}; tick[S.sym].c = k.c; recalcSoon(); dirty();
+  checkAlerts(S.sym, last.c, k.c); checkPaper(S.sym, k.c); tick[S.sym] = tick[S.sym] || {}; tick[S.sym].c = k.c; recalcSoon(); dirtySoft();
 }
 function setLive(s) { live = s; var e = document.getElementById('tcLive'); if (!e) return; e.className = 'tc-live ' + (s === 'ok' ? 'ok' : s === 'poll' ? 'mid' : s === 'bad' ? 'bad' : ''); e.lastChild.textContent = s === 'ok' ? 'Live' : s === 'poll' ? (isT(S.sym) ? 'Live (15 s)' : isK(S.sym) ? 'Live (9 s)' : 'Live (3 s)') : s === 'bad' ? 'Offline' : 'Loading'; }
 var kws = null, liveUp = false;
@@ -1174,7 +1174,11 @@ function doUndo(back) { var a = back ? undo : redo, b = back ? redo : undo; if (
 
 // ---------- rendering ----------
 var raf = 0, dpr = 1, FONT = '11px system-ui, -apple-system, "Segoe UI", sans-serif';
-function dirty() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; draw(); }); }
+function dirty() { if (softT) { clearTimeout(softT); softT = 0; } if (!raf) raf = requestAnimationFrame(function () { raf = 0; drawnAt = performance.now(); draw(); }); }
+// Price ticks can arrive dozens of times a second. Redrawing for each one keeps a phone busy and warm for nothing the eye can see,
+// so tick-driven redraws wait until 90 ms after the last one. Touch, mouse and everything else still redraw at once.
+var softT = 0, drawnAt = 0;
+function dirtySoft() { if (raf || softT) return; var w = 90 - (performance.now() - drawnAt); if (w <= 4 || drag || pinch) return dirty(); softT = setTimeout(function () { softT = 0; dirty(); }, w); }
 function resize() { var r = stage.getBoundingClientRect(); root.classList.toggle('tc-narrow', root.clientWidth < 1520); root.classList.toggle('tc-phone', !PANE && root.clientWidth < 700); W = Math.max(60, Math.floor(r.width)); H = Math.max(60, Math.floor(r.height)); dpr = window.devicePixelRatio || 1; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); dirty(); }
 function niceStep(r, n) { var s = r / Math.max(1, n), m = Math.pow(10, Math.floor(Math.log10(s))), f = s / m; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * m; }
 function layout() {
@@ -2763,7 +2767,7 @@ function shareLink() {
   var pic = null, copyPic = function (fall) { if (!pic) { toast('The picture is not ready yet, try again'); return; } try { navigator.clipboard.write([new ClipboardItem({ 'image/png': pic })]).then(function () { toast(fall ? 'Picture copied. Open WhatsApp or Telegram and paste it (Ctrl+V).' : 'Picture copied. Paste it anywhere (Ctrl+V).'); }, function () { snapshot(); }); } catch (e) { snapshot(); } }; snapBlob(function (bl) { pic = bl; });
   try { navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
 }
-var VER = '28 Nov, build 82';
+var VER = '30 Nov, build 83';
 var TFDEF = ['1s', '5s', '1m', '5m', '15m', '1h', '4h', '1d', '1w', '1M'];
 function tfList() { return (S.tfq && S.tfq.length ? S.tfq : TFDEF).filter(function (x) { return TFS.some(function (t) { return t[0] === x; }); }).slice().sort(function (a, b) { var f = function (k) { for (var i = 0; i < TFS.length; i++) if (TFS[i][0] === k) return TFS[i][1]; return 0; }; return f(a) - f(b); }); }
 function buildTfs() { (U.tfs || []).forEach(function (b) { b.remove(); }); var own = !!(S.tfq && S.tfq.length), L = tfList(); U.tfKey = L.join(); U.tfs = L.map(function (tf, i) { var b = tb(null, TFNAME[tf] || tf, function () { setTf(tf); }, tf === '1d' ? 'D' : tf === '1w' ? 'W' : tf === '1M' ? 'M' : tfShort(tf)); b._tf = tf; b.classList.add('tf'); if (own ? (L.length <= 6 || i >= L.length - 6 || tf === S.tf) : /^(1m|5m|15m|1h|4h|1d)$/.test(tf)) b.classList.add('tfp'); if (U.tfMore && U.tfMore.parentNode === elTop) elTop.insertBefore(b, U.tfMore); else elTop.appendChild(b); return b; }); }
