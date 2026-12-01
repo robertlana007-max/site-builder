@@ -515,8 +515,9 @@
     f.text().then(function (t) {
       if (/[\u0000-\u0008]/.test(t.slice(0, 4000))) throw new Error('"' + f.name + '" is not a CSV or text file.');
       var r = fromCsv(t), p = { id: uid(), name: (f.name.replace(/\.(csv|tsv|txt)$/i, '') || 'Imported project').slice(0, 80), at: Date.now(), tasks: r.tasks };
+      var keep = pj; pj = p; var moved = propagate(); pj = keep;
       store.projects.push(p); openProject(p);
-      say(r.bad.length ? 'bad' : 'ok', 'Imported ' + r.tasks.length + ' tasks as a new project.' + (r.bad.length ? ' Skipped ' + r.bad.length + ' with a date I could not read: ' + r.bad.slice(0, 3).join(', ') + (r.bad.length > 3 ? '…' : '') + '. Use YYYY-MM-DD dates.' : ''));
+      say(r.bad.length ? 'bad' : 'ok', 'Imported ' + r.tasks.length + ' tasks as a new project.' + (moved ? ' Some tasks started before the tasks they wait for, so they were moved later.' : '') + (r.bad.length ? ' Skipped ' + r.bad.length + ' with a date I could not read: ' + r.bad.slice(0, 3).join(', ') + (r.bad.length > 3 ? '…' : '') + '. Use YYYY-MM-DD dates.' : ''));
     }).catch(function (e) { say('bad', (e && e.message) || 'Could not read that file.'); });
   });
 
@@ -563,7 +564,7 @@
       doc.setTitle(pj.name || 'Gantt chart'); doc.setCreator('GetToolNest Gantt Chart Maker');
       for (var ci = 0; ci < chunksD.length; ci++) for (var ri = 0; ri < chunksR.length; ri++) {
         var pg = pageSvg(g, chunksR[ri][0], chunksR[ri][1], chunksD[ci][0], chunksD[ci][1], pj.name + (total > 1 ? '  ·  ' + nice(chunksD[ci][0]) + ' – ' + nice(chunksD[ci][1] - 1) : ''));
-        var c = await raster(pg, s * 2.8), img = await doc.embedPng(await (await blobOf(c)).arrayBuffer()), page = doc.addPage([pw, ph]);
+        var c = await raster(pg, s * (total > 30 ? 2.1 : 2.8)), img = await doc.embedPng(await (await blobOf(c)).arrayBuffer()), page = doc.addPage([pw, ph]);
         page.drawImage(img, { x: m, y: ph - m - pg.H * s, width: pg.W * s, height: pg.H * s });
         if (total > 1) page.drawText('Page ' + (++n) + ' of ' + total, { x: m, y: m / 2, size: 8, font: font, color: PDFLib.rgb(0.45, 0.48, 0.55) });
         say('', 'Making the PDF… ' + Math.round((ci * chunksR.length + ri + 1) / total * 100) + '%');
