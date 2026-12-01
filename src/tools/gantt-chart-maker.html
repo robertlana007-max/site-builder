@@ -1,0 +1,605 @@
+<style>
+.gcm-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 12px; }
+.gcm-top > div { flex: 1 1 220px; min-width: 0; }
+.gcm-top select { width: 100%; }
+.gcm-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+.gcm-bar .btn { min-height: 40px; padding: 6px 12px; font-size: 14.5px; }
+.gcm-bar select { width: auto; min-height: 40px; }
+.gcm-bar label.btn { gap: 6px; font-weight: 600; }
+.gcm-bar input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
+.gcm-chart { display: flex; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
+.gcm-names { flex: none; border-right: 1px solid #e2e8f0; background: #fff; }
+.gcm-time { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+.gcm-chart svg { display: block; user-select: none; -webkit-user-select: none; }
+.gcm-time svg { touch-action: pan-y; }
+.gcm-ed { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 12px 0; }
+.gcm-ed h3 { margin: 0 0 10px; font-size: 16px; }
+.gcm-ed .fields { margin-bottom: 10px; }
+.gcm-ed .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; font-size: 14.5px; }
+.gcm-ed .row label { margin: 0; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
+.gcm-ed .row input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
+.gcm-ed .row input[type=range] { flex: 1 1 140px; min-width: 0; }
+.gcm-ed .row select { width: auto; max-width: 100%; min-height: 38px; }
+.gcm-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 99px; padding: 3px 4px 3px 10px; font-size: 13.5px; background: var(--bg); }
+.gcm-chip button { border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; width: 26px; height: 26px; border-radius: 50%; }
+.gcm-chip button:hover { color: var(--bad); }
+.gcm-sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(0,0,0,.12); cursor: pointer; padding: 0; }
+.gcm-sw[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
+.gcm-ed .btns .btn { min-height: 40px; }
+.gcm-hint { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }
+.gcm-csv { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+.gcm-csv summary { font-weight: 700; cursor: pointer; }
+.gcm-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0 0; }
+.gcm-sum div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--bg); }
+.gcm-sum span { display: block; font-size: 12.5px; color: var(--muted); }
+.gcm-sum b { font-size: 15px; }
+</style>
+<div class="gcm-top">
+  <div><label for="projSel">Your projects (saved in this browser)</label><select id="projSel" data-nomemo></select></div>
+  <button class="btn ghost" id="pNew" type="button">New</button>
+  <button class="btn ghost" id="pRen" type="button">Rename</button>
+  <button class="btn ghost danger" id="pDel" type="button">Delete</button>
+</div>
+<div class="gcm-bar" role="toolbar" aria-label="Gantt chart tools">
+  <button class="btn" id="addTask" type="button">+ Task</button>
+  <button class="btn ghost" id="addMs" type="button">+ Milestone</button>
+  <button class="btn ghost" id="undo" type="button" title="Undo (Ctrl+Z)">Undo</button>
+  <button class="btn ghost" id="redo" type="button" title="Redo (Ctrl+Y)">Redo</button>
+  <select id="scale" aria-label="Timeline scale" data-nomemo><option value="day">Days</option><option value="week">Weeks</option><option value="month">Months</option></select>
+  <label class="btn ghost"><input type="checkbox" id="crit" data-nomemo> Critical path</label>
+  <button class="btn ghost" id="toToday" type="button">Today</button>
+</div>
+<div class="gcm-chart" id="chart">
+  <div class="gcm-names" id="names"></div>
+  <div class="gcm-time" id="time"></div>
+</div>
+<p class="gcm-hint">Drag a bar to move it, or drag its ends to change the dates. Tap a task to edit it below. Weekends are shaded and the red line is today.</p>
+<div class="gcm-sum" id="sum"></div>
+<div class="gcm-ed" id="ed">
+  <h3 id="edTitle">Task</h3>
+  <p class="gcm-hint" id="edNone" style="margin:0">Tap a task in the chart to edit it, or press “+ Task”.</p>
+  <div id="edForm" hidden>
+    <div class="fields">
+      <div><label for="tName">Task name</label><input type="text" id="tName" maxlength="120" data-nomemo autocomplete="off"></div>
+      <div><label for="tGroup">Group or phase <span style="font-weight:400;color:var(--muted)">(optional)</span></label><input type="text" id="tGroup" maxlength="60" list="groupList" data-nomemo autocomplete="off"><datalist id="groupList"></datalist></div>
+      <div><label for="tStart">Start</label><input type="date" id="tStart" data-nomemo></div>
+      <div id="durBox"><label for="tDur">Duration (days)</label><input type="number" id="tDur" min="1" max="3650" step="1" inputmode="numeric" data-nomemo></div>
+      <div id="endBox"><label for="tEnd">End (last day)</label><input type="date" id="tEnd" data-nomemo></div>
+    </div>
+    <div class="row"><label><input type="checkbox" id="tMs" data-nomemo> Milestone (a single date, no duration)</label></div>
+    <div class="row" id="progRow"><label for="tProg">Done</label><input type="range" id="tProg" min="0" max="100" step="5" data-nomemo><output id="tProgV" for="tProg" style="min-width:44px">0%</output></div>
+    <div class="row"><span style="font-weight:600">Colour</span><span id="swatches" style="display:inline-flex;gap:6px;flex-wrap:wrap"></span></div>
+    <div class="row"><span style="font-weight:600">Starts after</span><span id="deps" style="display:inline-flex;gap:6px;flex-wrap:wrap"></span><select id="depAdd" aria-label="Add a task this one waits for" data-nomemo></select></div>
+    <div class="btns" style="margin-top:6px">
+      <button class="btn ghost" type="button" id="tUp">Move up</button>
+      <button class="btn ghost" type="button" id="tDown">Move down</button>
+      <button class="btn ghost" type="button" id="tDup">Duplicate</button>
+      <button class="btn ghost danger" type="button" id="tDel">Delete task</button>
+    </div>
+  </div>
+</div>
+<details class="gcm-csv" id="csvBox">
+  <summary>Import or export a spreadsheet (CSV)</summary>
+  <p class="gcm-hint">Columns: <b>ID, Task, Group, Start, End, Duration, Progress, Milestone, Depends on</b>. Dates as YYYY-MM-DD work best. “Depends on” lists the IDs of earlier tasks, separated by semicolons. Only Task and Start are required.</p>
+  <div class="btns">
+    <button class="btn ghost" id="csvIn" type="button">Import CSV</button>
+    <button class="btn ghost" id="csvOut" type="button">Export CSV</button>
+    <button class="btn ghost" id="json" type="button">Backup (JSON)</button>
+    <button class="btn ghost" id="imp" type="button">Restore backup</button>
+    <input type="file" id="csvFile" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden data-nomemo>
+    <input type="file" id="impFile" accept="application/json,.json" hidden data-nomemo>
+  </div>
+</details>
+<div class="fields" style="margin-top:14px">
+  <div><label for="paper">PDF paper size</label><select id="paper"><option value="a4">A4</option><option value="letter">US Letter</option><option value="a3">A3</option></select></div>
+</div>
+<div class="btns">
+  <button class="btn" id="png" type="button">Download PNG</button>
+  <button class="btn ghost" id="pdf" type="button">Download PDF</button>
+</div>
+<p class="msg" id="msg" aria-live="polite"></p>
+<script>
+(function () {
+  var KEY = 'gtn-gantt-chart-maker', FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  var COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#ef4444', '#64748b'];
+  var ROW = 34, HEAD = 48, DAY = 864e5;
+  var store, pj, sel = null, undoS = [], redoS = [], G = null;
+
+  function say(cls, t) { $('msg').className = 'msg ' + (cls || ''); $('msg').textContent = t || ''; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function uid() { return Math.random().toString(36).slice(2, 10); }
+  // ---------- dates as whole day numbers (no time zones involved) ----------
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function dn(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY) : NaN; }
+  function iso(n) { var d = new Date(n * DAY); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function today() { var d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); }
+  function dow(n) { return (n + 4) % 7; } // 0 = Sunday (day 0 was a Thursday)
+  var LOC = navigator.language || 'en';
+  var fmtC = {};
+  function fmt(n, o) { var k = JSON.stringify(o); if (!fmtC[k]) { try { fmtC[k] = new Intl.DateTimeFormat(LOC, Object.assign({ timeZone: 'UTC' }, o)); } catch (e) { fmtC[k] = new Intl.DateTimeFormat('en', Object.assign({ timeZone: 'UTC' }, o)); } } return fmtC[k].format(new Date(n * DAY)); }
+  function nice(n) { return fmt(n, { day: 'numeric', month: 'short', year: 'numeric' }); }
+  var WK = (function () { // first day of the week and the weekend for this person's locale
+    try { var l = new Intl.Locale(LOC), w = l.getWeekInfo ? l.getWeekInfo() : l.weekInfo; if (w && w.firstDay) return { first: w.firstDay % 7, weekend: (w.weekend || [6, 7]).map(function (d) { return d % 7; }) }; } catch (e) {}
+    var r = ((/[-_]([A-Za-z]{2})\b/.exec(LOC) || [])[1] || '').toUpperCase();
+    var sun = /^(US|CA|MX|BR|JP|KR|TW|HK|PH|IN|IL|ZA|PE|CO|VE|GT|HN|NI|PA|PR|DO|SV|BZ|BS|JM|KE|ET|ZW|TH|ID|PK|BD|SA)$/.test(r), sat = /^(EG|IR|AF|SY|IQ|JO|KW|LY|OM|QA|SD|DZ|BH|AE)$/.test(r);
+    var fs = /^(SA|KW|QA|BH|OM|EG|JO|IQ|SD|DZ|LY|YE|IL)$/.test(r);
+    return { first: sun ? 0 : sat ? 6 : 1, weekend: r === 'IR' ? [5] : fs ? [5, 6] : [6, 0] };
+  })();
+  function isWeekend(n) { return WK.weekend.indexOf(dow(n)) >= 0; }
+
+  function mkTask(name, start, dur, extra) { var t = { id: uid(), name: name, start: iso(start), end: iso(start + Math.max(1, dur) - 1), progress: 0, group: '', color: COLORS[0], deps: [], ms: false }; return Object.assign(t, extra || {}); }
+  function sample() {
+    var t0 = today() - 6, a = mkTask('Plan the project', t0, 5, { group: 'Planning', progress: 100 }), b = mkTask('Agree the budget', t0 + 5, 3, { group: 'Planning', progress: 60, deps: [] }),
+      m1 = mkTask('Plan approved', t0 + 8, 1, { group: 'Planning', ms: true, color: '#ef4444' }), c = mkTask('Design', t0 + 9, 8, { group: 'Work', color: COLORS[1], progress: 20 }),
+      d = mkTask('Build', t0 + 17, 12, { group: 'Work', color: COLORS[1] }), e = mkTask('Write the guide', t0 + 17, 6, { group: 'Work', color: COLORS[3] }),
+      f = mkTask('Test', t0 + 29, 5, { group: 'Launch', color: COLORS[2] }), m2 = mkTask('Launch day', t0 + 34, 1, { group: 'Launch', ms: true, color: '#ef4444' });
+    m1.end = m1.start; m2.end = m2.start;
+    b.deps = [a.id]; m1.deps = [b.id]; c.deps = [m1.id]; d.deps = [c.id]; e.deps = [c.id]; f.deps = [d.id, e.id]; m2.deps = [f.id];
+    return { id: uid(), name: 'My project', at: Date.now(), tasks: [a, b, m1, c, d, e, f, m2] };
+  }
+  function load() {
+    try { store = JSON.parse(localStorage.getItem(KEY)); } catch (e) { store = null; }
+    if (!store || !Array.isArray(store.projects) || !store.projects.length) { var s = sample(); store = { cur: s.id, projects: [s] }; }
+    store.projects = store.projects.map(function (p) { try { return clean(p); } catch (e) { return null; } }).filter(Boolean);
+    if (!store.projects.length) store.projects.push(sample());
+    pj = store.projects.filter(function (p) { return p.id === store.cur; })[0] || store.projects[0];
+  }
+  var saveT = 0;
+  function save() { clearTimeout(saveT); saveT = setTimeout(function () { pj.at = Date.now(); store.cur = pj.id; try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { say('bad', 'Could not save: this browser\'s storage is full or turned off. Download a backup to keep a copy.'); } }, 200); }
+  function tk(id) { for (var i = 0; i < pj.tasks.length; i++) if (pj.tasks[i].id === id) return pj.tasks[i]; return null; }
+  function snapUndo() { undoS.push(JSON.stringify(pj.tasks)); if (undoS.length > 150) undoS.shift(); redoS = []; }
+  function restore(from, to) { if (!from.length) return; to.push(JSON.stringify(pj.tasks)); pj.tasks = JSON.parse(from.pop()); if (sel && !tk(sel)) sel = null; changed(); }
+  function S(t) { return dn(t.start); }
+  function E(t) { return t.ms ? dn(t.start) : dn(t.end); }
+  function dur(t) { return t.ms ? 0 : E(t) - S(t) + 1; }
+
+  // ---------- dependencies: finish-to-start, later tasks are pushed so they never start before what they wait for ----------
+  function wouldLoop(id, dep) { var seen = {}, st = [dep]; while (st.length) { var x = st.pop(); if (x === id) return true; if (seen[x]) continue; seen[x] = 1; var t = tk(x); if (t) st = st.concat(t.deps); } return false; }
+  function propagate() {
+    var moved = 0;
+    for (var pass = 0; pass < pj.tasks.length + 1; pass++) {
+      var any = false;
+      pj.tasks.forEach(function (t) {
+        var need = -Infinity; t.deps.forEach(function (d) { var p = tk(d); if (p) need = Math.max(need, E(p) + (p.ms ? 0 : 1)); });
+        if (need > S(t)) { var k = dur(t); t.start = iso(need); t.end = t.ms ? t.start : iso(need + k - 1); any = true; moved++; }
+      });
+      if (!any) break;
+    }
+    return moved;
+  }
+  function critical() { // tasks with no slack: delaying them delays the end of the project
+    var end = -Infinity; pj.tasks.forEach(function (t) { end = Math.max(end, E(t)); });
+    var succ = {}; pj.tasks.forEach(function (t) { succ[t.id] = []; }); pj.tasks.forEach(function (t) { t.deps.forEach(function (d) { if (succ[d]) succ[d].push(t); }); });
+    var LF = {}, memo = {};
+    function lf(t) { if (memo[t.id] != null) return memo[t.id]; memo[t.id] = end; var v = end; succ[t.id].forEach(function (s) { var ls = s.ms ? lf(s) : lf(s) - dur(s) + 1; v = Math.min(v, ls - (t.ms ? 0 : 1)); }); return (memo[t.id] = v); }
+    var crit = {}; pj.tasks.forEach(function (t) { LF[t.id] = lf(t); if (LF[t.id] - E(t) <= 0) crit[t.id] = 1; });
+    return crit;
+  }
+
+  // ---------- geometry ----------
+  function rows() { // group headings, then their tasks, in the order groups first appear
+    var order = [], by = {};
+    pj.tasks.forEach(function (t) { var g = t.group || ''; if (!by[g]) { by[g] = []; order.push(g); } by[g].push(t); });
+    var out = [], hasGroups = order.some(function (g) { return g; });
+    order.forEach(function (g) { if (hasGroups && g) out.push({ group: g, tasks: by[g] }); else if (hasGroups) out.push({ group: '(No group)', tasks: by[g], none: true }); by[g].forEach(function (t) { out.push({ t: t }); }); });
+    return out;
+  }
+  function geom(scale, nameW) {
+    var pxd = scale === 'day' ? 30 : scale === 'week' ? 13 : 4.2, s0 = Infinity, e0 = -Infinity;
+    pj.tasks.forEach(function (t) { s0 = Math.min(s0, S(t)); e0 = Math.max(e0, E(t)); });
+    var td = today(); if (!isFinite(s0)) { s0 = td; e0 = td + 13; }
+    if (td >= s0 - 45 && td <= e0 + 45) { s0 = Math.min(s0, td); e0 = Math.max(e0, td); }
+    var a, b;
+    if (scale === 'day') { a = s0 - 2; b = e0 + 4; }
+    else if (scale === 'week') { a = s0 - ((dow(s0) - WK.first + 7) % 7) - 7; b = e0 + 14; b += (WK.first - dow(b) + 7) % 7; }
+    else { var d1 = new Date(s0 * DAY), d2 = new Date(e0 * DAY); a = Math.round(Date.UTC(d1.getUTCFullYear(), d1.getUTCMonth(), 1) / DAY); b = Math.round(Date.UTC(d2.getUTCFullYear(), d2.getUTCMonth() + 2, 1) / DAY); }
+    var minDays = Math.ceil(560 / pxd); if (b - a < minDays) b = a + minDays;
+    return { scale: scale, pxd: pxd, a: a, b: b, W: Math.round((b - a) * pxd), nameW: nameW, rows: rows() };
+  }
+  function X(g, n) { return (n - g.a) * g.pxd; }
+
+  // ---------- drawing ----------
+  function txt(x, y, s, o) { o = o || {}; return '<text pointer-events="none" x="' + x + '" y="' + y + '" font-family="' + esc(FONT) + '" font-size="' + (o.fs || 12) + '"' + (o.fw ? ' font-weight="' + o.fw + '"' : '') + ' fill="' + (o.fill || '#334155') + '"' + (o.anchor ? ' text-anchor="' + o.anchor + '"' : '') + '>' + esc(s) + '</text>'; }
+  function clip(s, w, font) { meas.font = font; s = String(s || ''); if (meas.measureText(s).width <= w) return s; while (s.length > 1 && meas.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; }
+  var meas = document.createElement('canvas').getContext('2d');
+  function summary(list) { var a = Infinity, b = -Infinity, w = 0, d = 0; list.forEach(function (t) { a = Math.min(a, S(t)); b = Math.max(b, E(t)); var k = Math.max(1, dur(t)); w += k; d += k * t.progress / 100; }); return { a: a, b: b, p: w ? Math.round(d / w * 100) : 0 }; }
+  // time part: rows r0..r1 (exclusive), days d0..d1
+  function timeSvg(g, r0, r1, d0, d1, opt) {
+    opt = opt || {};
+    var W = (d1 - d0) * g.pxd, H = HEAD + (r1 - r0) * ROW, s = '', crit = $('crit').checked ? critical() : {}, td = today();
+    function x(n) { return (n - d0) * g.pxd; }
+    s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#ffffff"/>';
+    // weekends and header
+    if (g.scale !== 'month') for (var n = d0; n < d1; n++) if (isWeekend(n)) s += '<rect x="' + x(n) + '" y="' + HEAD + '" width="' + g.pxd + '" height="' + (H - HEAD) + '" fill="#f1f5f9"/>';
+    s += '<rect x="0" y="0" width="' + W + '" height="' + HEAD + '" fill="#f8fafc"/>';
+    var top = [], bot = [];
+    for (n = d0; n < d1; n++) {
+      var dt = new Date(n * DAY), day = dt.getUTCDate(), mon = dt.getUTCMonth();
+      if (g.scale === 'day') { if (day === 1 || n === d0) top.push([n, fmt(n, { month: 'long', year: 'numeric' })]); bot.push([n, String(day), isWeekend(n)]); }
+      else if (g.scale === 'week') { if (day === 1 || n === d0) top.push([n, fmt(n, { month: 'short', year: 'numeric' })]); if (dow(n) === WK.first) bot.push([n, fmt(n, { day: 'numeric', month: 'short' })]); }
+      else { if ((mon === 0 && day === 1) || n === d0) top.push([n, String(dt.getUTCFullYear())]); if (day === 1) bot.push([n, fmt(n, { month: 'short' })]); }
+    }
+    top.forEach(function (tp, i) { var xe = i + 1 < top.length ? x(top[i + 1][0]) : W; s += '<path d="M' + x(tp[0]) + ' 0V' + HEAD + '" stroke="#cbd5e1"/>' + (xe - x(tp[0]) > 30 ? txt(x(tp[0]) + 6, 17, clip(tp[1], xe - x(tp[0]) - 10, '600 12px ' + FONT), { fw: 600, fill: '#1f2430' }) : ''); });
+    bot.forEach(function (bt, i) {
+      var xs = x(bt[0]), xe = i + 1 < bot.length ? x(bot[i + 1][0]) : (g.scale === 'day' ? xs + g.pxd : W);
+      s += '<path d="M' + xs + ' 24V' + H + '" stroke="' + (g.scale === 'day' && !(dow(bt[0]) === WK.first) ? '#f1f5f9' : '#e2e8f0') + '"/>';
+      if (xe - xs > 14) s += txt(g.scale === 'day' ? xs + g.pxd / 2 : xs + 4, 40, bt[1], { fs: 11, anchor: g.scale === 'day' ? 'middle' : null, fill: bt[2] ? '#94a3b8' : '#475569' });
+    });
+    s += '<path d="M0 24H' + W + 'M0 ' + HEAD + 'H' + W + '" stroke="#cbd5e1"/>';
+    // rows
+    var rowY = {};
+    for (var r = r0; r < r1; r++) {
+      var row = g.rows[r], y = HEAD + (r - r0) * ROW;
+      s += '<path d="M0 ' + (y + ROW) + 'H' + W + '" stroke="#f1f5f9"/>';
+      if (!opt.plain && row.t && row.t.id === sel) s += '<rect x="0" y="' + y + '" width="' + W + '" height="' + ROW + '" fill="#2563eb" opacity=".07"/>';
+      if (row.group) { var sm = summary(row.tasks); if (isFinite(sm.a)) { var gx = x(sm.a), gw = x(sm.b + 1) - gx; s += '<path d="M' + gx + ' ' + (y + 12) + 'h' + gw + 'v10l-6 -5h' + (12 - gw) + 'l-6 5z" fill="#475569"/>'; } continue; }
+      var t = row.t; rowY[t.id] = y + ROW / 2;
+      var cr = crit[t.id], col = cr ? '#dc2626' : t.color;
+      if (t.ms) { var mx = x(S(t)) + (g.scale === 'day' ? g.pxd / 2 : 0), my = y + ROW / 2; s += '<path d="M' + mx + ' ' + (my - 9) + 'L' + (mx + 9) + ' ' + my + 'L' + mx + ' ' + (my + 9) + 'L' + (mx - 9) + ' ' + my + 'Z" fill="' + col + '" stroke="#fff" stroke-width="1.5"' + (opt.plain ? '' : ' data-t="' + t.id + '" data-h="move" style="cursor:grab"') + '/>' + txt(mx + 14, my + 4, nice(S(t)), { fs: 11, fill: '#475569' }); continue; }
+      var bx = x(S(t)), bw = Math.max(3, x(E(t) + 1) - bx), by = y + 7, bh = ROW - 14;
+      s += '<g' + (opt.plain ? '' : ' data-t="' + t.id + '" data-h="move" style="cursor:grab"') + '><rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="5" fill="' + col + '" opacity=".28"/>' +
+        '<rect x="' + bx + '" y="' + by + '" width="' + (bw * t.progress / 100) + '" height="' + bh + '" rx="5" fill="' + col + '"/>' +
+        '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="5" fill="none" stroke="' + col + '" stroke-width="' + (cr ? 2 : 1.2) + '"/></g>';
+      if (!opt.plain) s += '<rect x="' + (bx - 5) + '" y="' + by + '" width="10" height="' + bh + '" fill="transparent" data-t="' + t.id + '" data-h="l" style="cursor:ew-resize"/><rect x="' + (bx + bw - 5) + '" y="' + by + '" width="10" height="' + bh + '" fill="transparent" data-t="' + t.id + '" data-h="r" style="cursor:ew-resize"/>';
+      var lab = t.progress + '%';
+      if (bw > 44) s += txt(bx + bw / 2, by + bh / 2 + 4, lab, { fs: 11, fw: 600, anchor: 'middle', fill: '#1f2430' }); else s += txt(bx + bw + 5, by + bh / 2 + 4, lab, { fs: 11, fill: '#475569' });
+    }
+    // dependency arrows
+    var arrows = '';
+    pj.tasks.forEach(function (t) {
+      if (rowY[t.id] == null) return;
+      t.deps.forEach(function (d) {
+        var p = tk(d); if (!p || rowY[p.id] == null) return;
+        var x1 = p.ms ? x(S(p)) + (g.scale === 'day' ? g.pxd / 2 : 0) + 9 : x(E(p) + 1), y1 = rowY[p.id], x2 = t.ms ? x(S(t)) + (g.scale === 'day' ? g.pxd / 2 : 0) - 9 : x(S(t)), y2 = rowY[t.id], c = crit[t.id] && crit[p.id] ? '#dc2626' : '#64748b', dd;
+        var dy = y2 > y1 ? 1 : -1;
+        if (x2 - x1 >= 12) dd = 'M' + x1 + ' ' + y1 + 'H' + (x1 + 6) + 'V' + y2 + 'H' + (x2 - 1);
+        else dd = 'M' + x1 + ' ' + y1 + 'H' + (x1 + 6) + 'V' + (y1 + dy * ROW / 2) + 'H' + (x2 - 8) + 'V' + y2 + 'H' + (x2 - 1);
+        arrows += '<path d="' + dd + '" fill="none" stroke="' + c + '" stroke-width="1.3"/><path d="M' + x2 + ' ' + y2 + 'l-6 -3.5v7z" fill="' + c + '"/>';
+      });
+    });
+    s += '<g pointer-events="none">' + arrows + '</g>';
+    if (td >= d0 && td < d1) s += '<path pointer-events="none" d="M' + (x(td) + (g.scale === 'day' ? g.pxd / 2 : 0)) + ' 24V' + H + '" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="4 3"/>' + txt(x(td) + (g.scale === 'day' ? g.pxd / 2 : 0) + 3, H - 4 > 60 ? 60 : H - 4, fmt(td, { day: 'numeric', month: 'short' }), { fs: 10, fill: '#ef4444' });
+    return { W: W, H: H, s: s };
+  }
+  function namesSvg(g, r0, r1, opt) {
+    opt = opt || {};
+    var W = g.nameW, H = HEAD + (r1 - r0) * ROW, s = '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#ffffff"/><rect x="0" y="0" width="' + W + '" height="' + HEAD + '" fill="#f8fafc"/>' + txt(10, 38, 'Task', { fw: 700, fill: '#1f2430' }) + '<path d="M0 ' + HEAD + 'H' + W + '" stroke="#cbd5e1"/>';
+    var crit = $('crit').checked ? critical() : {};
+    for (var r = r0; r < r1; r++) {
+      var row = g.rows[r], y = HEAD + (r - r0) * ROW;
+      s += '<path d="M0 ' + (y + ROW) + 'H' + W + '" stroke="#f1f5f9"/>';
+      if (row.group) { var sm = summary(row.tasks); s += '<rect x="0" y="' + y + '" width="' + W + '" height="' + ROW + '" fill="#f8fafc"/>' + txt(10, y + 21, clip(row.group, W - 56, '700 13px ' + FONT), { fs: 13, fw: 700, fill: '#1f2430' }) + txt(W - 8, y + 21, sm.p + '%', { fs: 11, anchor: 'end', fill: '#64748b' }); continue; }
+      var t = row.t, isSel = !opt.plain && t.id === sel;
+      if (isSel) s += '<rect x="0" y="' + y + '" width="' + W + '" height="' + ROW + '" fill="#2563eb" opacity=".1"/>';
+      s += '<g' + (opt.plain ? '' : ' data-t="' + t.id + '" data-h="pick" style="cursor:pointer"') + '><rect x="0" y="' + y + '" width="' + W + '" height="' + ROW + '" fill="transparent"/>' +
+        (t.ms ? '<path d="M' + 14 + ' ' + (y + 11) + 'l5 5l-5 5l-5 -5z" fill="' + (crit[t.id] ? '#dc2626' : t.color) + '"/>' : '<rect x="9" y="' + (y + 12) + '" width="10" height="10" rx="2" fill="' + (crit[t.id] ? '#dc2626' : t.color) + '"/>') +
+        txt(26, y + 21, clip(t.name, W - 34, (crit[t.id] ? '600 ' : '') + '13px ' + FONT), { fs: 13, fw: crit[t.id] ? 600 : null, fill: '#1f2430' }) + '</g>';
+    }
+    return { W: W, H: H, s: s };
+  }
+  function svgWrap(o) { return '<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.ceil(o.W) + '" height="' + o.H + '" viewBox="0 0 ' + Math.ceil(o.W) + ' ' + o.H + '">' + o.s + '</svg>'; }
+  function nameWidth() { return window.innerWidth < 600 ? 128 : 230; }
+  function draw() {
+    G = geom($('scale').value, nameWidth());
+    var n = G.rows.length, t = timeSvg(G, 0, n, G.a, G.b), nm = namesSvg(G, 0, n);
+    $('names').innerHTML = svgWrap(nm); $('time').innerHTML = svgWrap(t);
+    summaryBox();
+  }
+  function changed(noSave) { draw(); editor(); buttons(); if (!noSave) save(); }
+  function buttons() { $('undo').disabled = !undoS.length; $('redo').disabled = !redoS.length; }
+  function summaryBox() {
+    if (!pj.tasks.length) { $('sum').innerHTML = ''; return; }
+    var sm = summary(pj.tasks), td = today(), late = pj.tasks.filter(function (t) { return E(t) < td && t.progress < 100; }).length;
+    $('sum').innerHTML = '<div><span>Start</span><b>' + esc(nice(sm.a)) + '</b></div><div><span>Finish</span><b>' + esc(nice(sm.b)) + '</b></div><div><span>Length</span><b>' + (sm.b - sm.a + 1) + ' days</b></div><div><span>Done</span><b>' + sm.p + '%</b></div><div><span>Tasks</span><b>' + pj.tasks.length + (late ? ' · ' + late + ' late' : '') + '</b></div>';
+  }
+  function scrollToDay(n) { if (!G) return; var tm = $('time'); tm.scrollLeft = Math.max(0, X(G, n) - tm.clientWidth / 3); }
+
+  // ---------- editor ----------
+  var SW = COLORS.concat(['#0f766e', '#a16207']);
+  function editor() {
+    var t = sel && tk(sel);
+    $('edNone').hidden = !!t; $('edForm').hidden = !t;
+    var groups = {}; pj.tasks.forEach(function (x) { if (x.group) groups[x.group] = 1; });
+    $('groupList').innerHTML = Object.keys(groups).map(function (g) { return '<option value="' + esc(g) + '">'; }).join('');
+    if (!t) { $('edTitle').textContent = 'Task'; return; }
+    $('edTitle').textContent = (t.ms ? 'Milestone: ' : 'Task: ') + t.name;
+    if (document.activeElement !== $('tName')) $('tName').value = t.name;
+    if (document.activeElement !== $('tGroup')) $('tGroup').value = t.group;
+    $('tStart').value = t.start; $('tEnd').value = t.ms ? t.start : t.end; if (document.activeElement !== $('tDur')) $('tDur').value = dur(t);
+    $('tMs').checked = !!t.ms; $('durBox').hidden = $('endBox').hidden = !!t.ms; $('progRow').hidden = !!t.ms;
+    $('tProg').value = t.progress; $('tProgV').textContent = t.progress + '%';
+    $('swatches').innerHTML = SW.map(function (c) { return '<button type="button" class="gcm-sw" data-c="' + c + '" style="background:' + c + '" aria-label="Colour ' + c + '" aria-pressed="' + (c === t.color) + '"></button>'; }).join('');
+    Array.prototype.forEach.call($('swatches').querySelectorAll('button'), function (b) { b.addEventListener('click', function () { snapUndo(); t.color = b.getAttribute('data-c'); changed(); }); });
+    $('deps').innerHTML = t.deps.map(function (d) { var p = tk(d); return p ? '<span class="gcm-chip">' + esc(p.name) + '<button type="button" data-rm="' + d + '" aria-label="Remove ' + esc(p.name) + '">×</button></span>' : ''; }).join('') || '<span style="color:var(--muted)">nothing</span>';
+    Array.prototype.forEach.call($('deps').querySelectorAll('[data-rm]'), function (b) { b.addEventListener('click', function () { snapUndo(); t.deps = t.deps.filter(function (d) { return d !== b.getAttribute('data-rm'); }); changed(); }); });
+    var opts = pj.tasks.filter(function (o) { return o !== t && t.deps.indexOf(o.id) < 0 && !wouldLoop(t.id, o.id); });
+    $('depAdd').innerHTML = '<option value="">+ Add a task it waits for…</option>' + opts.map(function (o) { return '<option value="' + o.id + '">' + esc(o.name) + '</option>'; }).join('');
+    $('depAdd').hidden = !opts.length;
+    $('tUp').disabled = pj.tasks.indexOf(t) === 0; $('tDown').disabled = pj.tasks.indexOf(t) === pj.tasks.length - 1;
+  }
+  var typing = false;
+  ['tName', 'tGroup'].forEach(function (id) {
+    $(id).addEventListener('focus', function () { typing = false; });
+    $(id).addEventListener('input', function () { var t = tk(sel); if (!t) return; if (!typing) { snapUndo(); typing = true; } if (id === 'tName') t.name = $(id).value.slice(0, 120); else t.group = $(id).value.slice(0, 60).trim() ? $(id).value.slice(0, 60) : ''; draw(); buttons(); save(); $('edTitle').textContent = (t.ms ? 'Milestone: ' : 'Task: ') + t.name; });
+    $(id).addEventListener('change', function () { var t = tk(sel); if (t && id === 'tName' && !t.name.trim()) { t.name = 'Task'; } if (t) t.group = t.group.trim(); typing = false; changed(); });
+    $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $(id).blur(); } });
+  });
+  function afterDates(t, what) {
+    var n = propagate();
+    changed(); if (n) say('', what + ' Tasks that wait for it moved later to keep the order.'); else if (what) say('', what);
+  }
+  $('tStart').addEventListener('change', function () {
+    var t = tk(sel), v = dn($('tStart').value); if (!t) return; if (isNaN(v)) { editor(); return say('bad', 'Choose a start date.'); }
+    var need = -Infinity; t.deps.forEach(function (d) { var p = tk(d); if (p) need = Math.max(need, E(p) + (p.ms ? 0 : 1)); });
+    snapUndo(); var k = dur(t); if (v < need) { v = need; say('', 'This task waits for another task, so it cannot start before ' + nice(need) + '.'); }
+    t.start = iso(v); t.end = t.ms ? t.start : iso(v + k - 1); afterDates(t, '');
+  });
+  $('tEnd').addEventListener('change', function () {
+    var t = tk(sel), v = dn($('tEnd').value); if (!t) return; if (isNaN(v)) { editor(); return say('bad', 'Choose an end date.'); }
+    if (v < S(t)) { editor(); return say('bad', 'The end cannot be before the start (' + nice(S(t)) + ').'); }
+    snapUndo(); t.end = iso(v); afterDates(t, '');
+  });
+  $('tDur').addEventListener('change', function () {
+    var t = tk(sel), v = parseInt($('tDur').value, 10); if (!t) return;
+    if (!(v >= 1) || v > 3650) { editor(); return say('bad', 'Duration must be a whole number of days from 1 to 3650.'); }
+    snapUndo(); t.end = iso(S(t) + v - 1); afterDates(t, '');
+  });
+  $('tMs').addEventListener('change', function () { var t = tk(sel); if (!t) return; snapUndo(); t.ms = $('tMs').checked; if (t.ms) t.end = t.start; else t.end = iso(S(t) + 4); afterDates(t, ''); });
+  var progSnap = false;
+  $('tProg').addEventListener('input', function () { var t = tk(sel); if (!t) return; if (!progSnap) { snapUndo(); progSnap = true; } t.progress = +$('tProg').value; $('tProgV').textContent = t.progress + '%'; draw(); save(); });
+  $('tProg').addEventListener('change', function () { progSnap = false; buttons(); });
+  $('depAdd').addEventListener('change', function () {
+    var t = tk(sel), d = $('depAdd').value; if (!t || !d) return;
+    if (wouldLoop(t.id, d)) { say('bad', 'That would make a loop: those tasks already wait for this one.'); editor(); return; }
+    snapUndo(); t.deps.push(d); var before = t.start; propagate(); changed();
+    say('', t.start !== before ? 'Linked. “' + t.name + '” now starts after “' + tk(d).name + '” ends, so it moved to ' + nice(S(t)) + '.' : 'Linked. “' + t.name + '” waits for “' + tk(d).name + '”.');
+  });
+  function move(dir) { var t = tk(sel), i = pj.tasks.indexOf(t), j = i + dir; if (!t || j < 0 || j >= pj.tasks.length) return; snapUndo(); pj.tasks.splice(i, 1); pj.tasks.splice(j, 0, t); changed(); }
+  $('tUp').addEventListener('click', function () { move(-1); });
+  $('tDown').addEventListener('click', function () { move(1); });
+  $('tDup').addEventListener('click', function () { var t = tk(sel); if (!t) return; snapUndo(); var c = JSON.parse(JSON.stringify(t)); c.id = uid(); c.name = t.name + ' (copy)'; pj.tasks.splice(pj.tasks.indexOf(t) + 1, 0, c); sel = c.id; changed(); });
+  $('tDel').addEventListener('click', function () {
+    var t = tk(sel); if (!t) return; snapUndo();
+    pj.tasks.forEach(function (o) { var i = o.deps.indexOf(t.id); if (i >= 0) { o.deps.splice(i, 1); t.deps.forEach(function (d) { if (o.deps.indexOf(d) < 0) o.deps.push(d); }); } });
+    pj.tasks.splice(pj.tasks.indexOf(t), 1); sel = null; changed(); say('', '“' + t.name + '” deleted. Undo brings it back.');
+  });
+  function addTask(ms) {
+    var cur = tk(sel), start = cur ? E(cur) + (cur.ms ? 0 : 1) : (pj.tasks.length ? Math.max.apply(null, pj.tasks.map(E)) + 1 : today());
+    if (pj.tasks.length >= 2000) return say('bad', 'A project can have up to 2,000 tasks.');
+    snapUndo(); var t = mkTask(ms ? 'New milestone' : 'New task', start, ms ? 1 : 5, cur ? { group: cur.group, color: ms ? '#ef4444' : cur.color } : (ms ? { color: '#ef4444' } : {}));
+    if (ms) { t.ms = true; t.end = t.start; }
+    var i = cur ? pj.tasks.indexOf(cur) + 1 : pj.tasks.length; pj.tasks.splice(i, 0, t); sel = t.id; changed(); scrollToDay(S(t));
+    $('tName').focus(); $('tName').select();
+  }
+  $('addTask').addEventListener('click', function () { addTask(false); });
+  $('addMs').addEventListener('click', function () { addTask(true); });
+  $('undo').addEventListener('click', function () { restore(undoS, redoS); });
+  $('redo').addEventListener('click', function () { restore(redoS, undoS); });
+  function savePrefs() { try { localStorage.setItem(KEY + '-prefs', JSON.stringify({ scale: $('scale').value, crit: $('crit').checked })); } catch (e) {} }
+  $('scale').addEventListener('change', function () { savePrefs(); draw(); var t = tk(sel); scrollToDay(t ? S(t) : today()); });
+  $('crit').addEventListener('change', function () { savePrefs(); draw(); if ($('crit').checked) { var c = critical(), n = Object.keys(c).length; say('', n + (n === 1 ? ' task is' : ' tasks are') + ' on the critical path (in red): if any of them is late, the whole project finishes late.'); } });
+  $('toToday').addEventListener('click', function () { scrollToDay(today()); });
+  document.addEventListener('keydown', function (e) {
+    var mod = e.ctrlKey || e.metaKey, inField = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+    if (inField || !mod) return;
+    if (/^[zZ]$/.test(e.key) && $('chart').contains(document.activeElement || document.body) || (/^[zZ]$/.test(e.key) && document.activeElement === document.body)) { e.preventDefault(); e.shiftKey ? restore(redoS, undoS) : restore(undoS, redoS); }
+    else if (/^[yY]$/.test(e.key) && document.activeElement === document.body) { e.preventDefault(); restore(redoS, undoS); }
+  });
+
+  // ---------- pointer: pick, move, resize, pan the timeline ----------
+  var drag = null;
+  function hit(e) { var el = document.elementFromPoint(e.clientX, e.clientY); while (el && el !== document.body) { if (el.getAttribute && el.getAttribute('data-t')) return { id: el.getAttribute('data-t'), h: el.getAttribute('data-h') }; el = el.parentNode; } return null; }
+  $('names').addEventListener('click', function (e) { var h = hit(e); if (h) { sel = h.id; draw(); editor(); var t = tk(sel); if (t) scrollToDay(S(t)); } });
+  $('time').addEventListener('pointerdown', function (e) {
+    if (e.button > 0) return;
+    var h = hit(e), tm = $('time');
+    if (h && (h.h === 'move' || h.h === 'l' || h.h === 'r')) {
+      var t = tk(h.id); e.preventDefault();
+      if (sel !== t.id) { sel = t.id; draw(); editor(); }
+      drag = { id: t.id, h: t.ms ? 'move' : h.h, sx: e.clientX, s: S(t), e: E(t), moved: false, pid: e.pointerId };
+    } else drag = { pan: true, sx: e.clientX, sl: tm.scrollLeft, moved: false, pid: e.pointerId };
+    try { tm.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  $('time').addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.pid) return;
+    var dx = e.clientX - drag.sx; if (!drag.moved && Math.abs(dx) < 4) return;
+    if (drag.pan) { drag.moved = true; $('time').scrollLeft = drag.sl - dx; return; }
+    var t = tk(drag.id), days = Math.round(dx / G.pxd);
+    if (!drag.moved) { drag.moved = true; snapUndo(); }
+    if (drag.h === 'move') { t.start = iso(drag.s + days); t.end = t.ms ? t.start : iso(drag.e + days); }
+    else if (drag.h === 'l') t.start = iso(Math.min(drag.e, drag.s + days));
+    else t.end = iso(Math.max(drag.s, drag.e + days));
+    var sl = $('time').scrollLeft; draw(); $('time').scrollLeft = sl; editor();
+  });
+  function endDrag(e) {
+    if (!drag || e.pointerId !== drag.pid) return;
+    var d = drag; drag = null;
+    if (d.pan && !d.moved && e.type === 'pointerup' && sel) { sel = null; draw(); editor(); }
+    if (d.id && d.moved) {
+      var t = tk(d.id), need = -Infinity; t.deps.forEach(function (x) { var p = tk(x); if (p) need = Math.max(need, E(p) + (p.ms ? 0 : 1)); });
+      var msg = '';
+      if (S(t) < need) { var k = dur(t); t.start = iso(need); t.end = t.ms ? t.start : iso(need + k - 1); msg = '“' + t.name + '” waits for another task, so it starts on ' + nice(need) + ' at the earliest.'; }
+      var n = propagate(), sl = $('time').scrollLeft; changed(); $('time').scrollLeft = sl;
+      say('', msg || (t.name + ': ' + nice(S(t)) + (t.ms ? '' : ' – ' + nice(E(t)) + ' (' + dur(t) + ' days)') + (n ? '. Tasks that wait for it moved later.' : '.')));
+    }
+  }
+  $('time').addEventListener('pointerup', endDrag); $('time').addEventListener('pointercancel', endDrag);
+
+  // ---------- projects ----------
+  function fillProjects() {
+    var s = $('projSel'); s.innerHTML = '';
+    store.projects.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).forEach(function (p) { var o = document.createElement('option'); o.value = p.id; o.textContent = p.name; s.appendChild(o); });
+    s.value = pj.id;
+  }
+  function openProject(p) { pj = p; store.cur = p.id; sel = null; undoS = []; redoS = []; changed(); fillProjects(); requestAnimationFrame(function () { scrollToDay(pj.tasks.length ? summary(pj.tasks).a : today()); }); }
+  $('projSel').addEventListener('change', function () { var id = $('projSel').value; openProject(store.projects.filter(function (p) { return p.id === id; })[0]); });
+  $('pNew').addEventListener('click', function () {
+    var name = prompt('Name of the new project', 'New project'); if (name === null) return;
+    var p = { id: uid(), name: (name.trim() || 'New project').slice(0, 80), at: Date.now(), tasks: [mkTask('First task', today(), 5)] };
+    store.projects.push(p); openProject(p); sel = p.tasks[0].id; changed(); $('tName').focus(); $('tName').select();
+    say('ok', 'New project. Name the first task, then press “+ Task” for the next one.');
+  });
+  $('pRen').addEventListener('click', function () { var name = prompt('New name for this project', pj.name); if (name === null || !name.trim()) return; pj.name = name.trim().slice(0, 80); fillProjects(); save(); });
+  $('pDel').addEventListener('click', function () {
+    if (!confirm('Delete "' + pj.name + '"? This cannot be undone.')) return;
+    store.projects = store.projects.filter(function (p) { return p !== pj; }); if (!store.projects.length) store.projects.push(sample());
+    openProject(store.projects[0]); say('', 'Project deleted.');
+  });
+
+  // ---------- CSV ----------
+  function parseCsv(t) {
+    t = String(t).replace(/^﻿/, '');
+    var first = t.split(/\r?\n/)[0] || '', sep = (first.match(/\t/g) || []).length ? '\t' : (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
+    var rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < t.length; i++) {
+      var c = t[i];
+      if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+      else if (c === '"' && !cur) q = true;
+      else if (c === sep) { row.push(cur); cur = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += c;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    return rows.map(function (r) { return r.map(function (x) { return x.trim().replace(/^'(?=[=+@-])/, ''); }); }).filter(function (r) { return r.some(function (x) { return x; }); });
+  }
+  var DMY = (function () { try { var p = new Intl.DateTimeFormat(LOC).formatToParts(new Date(2020, 10, 22)).filter(function (x) { return x.type === 'day' || x.type === 'month'; }); return p[0].type === 'day'; } catch (e) { return true; } })();
+  function parseDate(s) {
+    s = String(s || '').trim(); var m;
+    if ((m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(s))) return valid(+m[1], +m[2], +m[3]);
+    if ((m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})$/.exec(s))) {
+      var a = +m[1], b = +m[2], y = +m[3]; if (y < 100) y += 2000;
+      if (a > 12) return valid(y, b, a); if (b > 12) return valid(y, a, b);
+      return /\./.test(s) || DMY ? valid(y, b, a) : valid(y, a, b);
+    }
+    return NaN;
+    function valid(y, mo, d) { var t = Date.UTC(y, mo - 1, d), x = new Date(t); return x.getUTCFullYear() === y && x.getUTCMonth() === mo - 1 && x.getUTCDate() === d && y > 1900 && y < 2200 ? Math.round(t / DAY) : NaN; }
+  }
+  function fromCsv(text) {
+    var rows = parseCsv(text); if (rows.length < 2) throw new Error('The file needs a header row and at least one task.');
+    var h = rows[0].map(function (x) { return x.toLowerCase(); });
+    function col(re) { for (var i = 0; i < h.length; i++) if (re.test(h[i])) return i; return -1; }
+    var cI = col(/^(id|#|wbs|no\.?)$/), cN = col(/^(task( name)?|name|activity|title|tarea|tâche|aufgabe)$/), cG = col(/group|phase|section|stage|category/), cS = col(/^start|begin|from/), cE = col(/^end|finish|due|to$/), cD = col(/dur|days/), cP = col(/progress|done|complete|%/), cM = col(/milestone/), cDep = col(/depend|predecessor|after|waits/), cC = col(/colou?r/);
+    if (cN < 0 || cS < 0) throw new Error('The header row needs at least a "Task" column and a "Start" column.');
+    var tasks = [], ext = {}, bad = [], depsRaw = [];
+    rows.slice(1).forEach(function (r, i) {
+      var name = (r[cN] || '').slice(0, 120); if (!name) return;
+      var s = parseDate(r[cS]); if (isNaN(s)) { bad.push('row ' + (i + 2) + ' (start "' + (r[cS] || '') + '")'); return; }
+      var e = cE >= 0 ? parseDate(r[cE]) : NaN, d = cD >= 0 ? parseInt(r[cD], 10) : NaN, ms = cM >= 0 && /^(1|y|yes|true|x|si|sí|oui|ja|да|是)$/i.test(r[cM] || '');
+      if (isNaN(e) && d >= 1) e = s + d - 1; if (isNaN(e) || e < s) e = ms ? s : s + Math.max(0, (d >= 1 ? d : 1) - 1);
+      if (cD >= 0 && d === 0 && !(cE >= 0 && !isNaN(parseDate(r[cE])) && parseDate(r[cE]) > s)) ms = true;
+      var p = cP >= 0 ? parseFloat(String(r[cP]).replace('%', '').replace(',', '.')) : 0; if (!isFinite(p)) p = 0; if (p > 0 && p <= 1 && /\./.test(r[cP]) && !/%/.test(r[cP])) p *= 100;
+      var t = mkTask(name, s, e - s + 1, { group: cG >= 0 ? (r[cG] || '').slice(0, 60) : '', progress: Math.max(0, Math.min(100, Math.round(p))), ms: ms, color: cC >= 0 && /^#[0-9a-f]{6}$/i.test(r[cC]) ? r[cC] : COLORS[0] });
+      if (ms) t.end = t.start;
+      tasks.push(t); ext[cI >= 0 && r[cI] ? String(r[cI]).trim() : String(tasks.length)] = t; ext[name.toLowerCase()] = ext[name.toLowerCase()] || t;
+      depsRaw.push(cDep >= 0 ? r[cDep] || '' : '');
+    });
+    if (tasks.length > 2000) throw new Error('That file has more than 2,000 tasks.');
+    tasks.forEach(function (t, i) { depsRaw[i].split(/[;,]/).map(function (x) { return x.trim().replace(/(FS|SS|FF|SF)([+-]\d+\w*)?$/i, ''); }).filter(Boolean).forEach(function (x) { var p = ext[x] || ext[x.toLowerCase()]; if (p && p !== t && t.deps.indexOf(p.id) < 0) t.deps.push(p.id); }); });
+    // drop links that would make loops
+    var tmp = pj; pj = { tasks: tasks }; tasks.forEach(function (t) { t.deps = t.deps.filter(function (d, i) { var keep = t.deps.slice(0, i); var save2 = t.deps; t.deps = keep; var loop = wouldLoop(t.id, d); t.deps = save2; return !loop; }); }); pj = tmp;
+    if (!tasks.length) throw new Error('No tasks with a valid start date were found.' + (bad.length ? ' Problem: ' + bad.slice(0, 3).join(', ') + '.' : ''));
+    return { tasks: tasks, bad: bad };
+  }
+  function csvCell(v) { v = String(v == null ? '' : v); if (/^[=+@\t\r-]/.test(v)) v = "'" + v; return /[",\r\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  $('csvOut').addEventListener('click', function () {
+    var num = {}; pj.tasks.forEach(function (t, i) { num[t.id] = i + 1; });
+    var rowsOut = [['ID', 'Task', 'Group', 'Start', 'End', 'Duration', 'Progress', 'Milestone', 'Depends on', 'Colour']].concat(pj.tasks.map(function (t) { return [num[t.id], t.name, t.group, t.start, t.ms ? t.start : t.end, dur(t), t.progress, t.ms ? 'yes' : '', t.deps.map(function (d) { return num[d]; }).filter(Boolean).join(';'), t.color]; }));
+    download(new Blob(['﻿' + rowsOut.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n')], { type: 'text/csv' }), fileName('csv'));
+    say('ok', 'Saved a CSV with ' + pj.tasks.length + ' tasks. It opens in Excel, Google Sheets and LibreOffice.');
+  });
+  $('csvIn').addEventListener('click', function () { $('csvFile').click(); });
+  $('csvFile').addEventListener('change', function () {
+    var f = $('csvFile').files[0]; $('csvFile').value = ''; if (!f) return;
+    if (f.size > 5e6) { say('bad', 'That file is too big (over 5 MB).'); return; }
+    if (/\.(xlsx?|ods|numbers|mpp)$/i.test(f.name)) { say('bad', 'That is not a CSV file. In your spreadsheet or project app choose “Save as CSV” first.'); return; }
+    f.text().then(function (t) {
+      if (/[\u0000-\u0008]/.test(t.slice(0, 4000))) throw new Error('"' + f.name + '" is not a CSV or text file.');
+      var r = fromCsv(t), p = { id: uid(), name: (f.name.replace(/\.(csv|tsv|txt)$/i, '') || 'Imported project').slice(0, 80), at: Date.now(), tasks: r.tasks };
+      store.projects.push(p); openProject(p);
+      say(r.bad.length ? 'bad' : 'ok', 'Imported ' + r.tasks.length + ' tasks as a new project.' + (r.bad.length ? ' Skipped ' + r.bad.length + ' with a date I could not read: ' + r.bad.slice(0, 3).join(', ') + (r.bad.length > 3 ? '…' : '') + '. Use YYYY-MM-DD dates.' : ''));
+    }).catch(function (e) { say('bad', (e && e.message) || 'Could not read that file.'); });
+  });
+
+  // ---------- export: PNG and PDF (landscape, several pages for long projects) ----------
+  function fileName(ext) { return ((pj.name || 'gantt-chart').replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 60) || 'gantt-chart') + '.' + ext; }
+  function download(blob, name) { var a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000); }
+  function pageSvg(g, r0, r1, d0, d1, title) {
+    var nm = namesSvg(g, r0, r1, { plain: true }), tm = timeSvg(g, r0, r1, d0, d1, { plain: true }), T = title ? 30 : 0;
+    var W = nm.W + tm.W, H = nm.H + T;
+    return { W: W, H: H, s: '<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.ceil(W) + '" height="' + H + '" viewBox="0 0 ' + Math.ceil(W) + ' ' + H + '"><rect width="100%" height="100%" fill="#fff"/>' +
+      (title ? txt(0, 20, title, { fs: 16, fw: 700, fill: '#1f2430' }) : '') + '<g transform="translate(0 ' + T + ')">' + nm.s + '<path d="M' + nm.W + ' 0V' + nm.H + '" stroke="#cbd5e1"/></g><g transform="translate(' + nm.W + ' ' + T + ')">' + tm.s + '</g></svg>' };
+  }
+  function raster(p, k) {
+    return new Promise(function (res, rej) {
+      var img = new Image(), url = URL.createObjectURL(new Blob([p.s], { type: 'image/svg+xml' }));
+      img.onload = function () { var c = document.createElement('canvas'); c.width = Math.round(p.W * k); c.height = Math.round(p.H * k); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c); };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('img')); }; img.src = url;
+    });
+  }
+  function blobOf(c) { return new Promise(function (r, j) { c.toBlob(function (b) { b ? r(b) : j(new Error('blob')); }, 'image/png'); }); }
+  function need() { if (!pj.tasks.length) { say('bad', 'Add a task first.'); return false; } return true; }
+  $('png').addEventListener('click', function () {
+    if (!need()) return; say('', 'Making the image…');
+    var g = geom($('scale').value, 230), p = pageSvg(g, 0, g.rows.length, g.a, g.b, pj.name), k = Math.max(0.2, Math.min(2, 12000 / p.W, 12000 / p.H, Math.sqrt(60e6 / (p.W * p.H))));
+    raster(p, k).then(blobOf).then(function (b) { download(b, fileName('png')); say('ok', 'Saved a ' + Math.round(p.W * k) + ' × ' + Math.round(p.H * k) + ' px PNG · ' + fmtBytes(b.size)); }).catch(function () { say('bad', 'The chart is too big for one image in this browser. Use the PDF download, or a bigger time scale (weeks or months).'); });
+  });
+  var PAPER = { a4: [841.89, 595.28], letter: [792, 612], a3: [1190.55, 841.89] };
+  try { if (/[-_](US|CA|MX|PH|CL|CO|VE|GT|CR|PA|DO|PR|SV|NI|HN)\b/i.test(LOC)) $('paper').value = 'letter'; } catch (e) {}
+  function pdfLib() { if (window.PDFLib) return Promise.resolve(); return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = '../assets/vendor/pdf-lib.min.js'; s.onload = res; s.onerror = function () { s.remove(); rej(new Error('load')); }; document.head.appendChild(s); }); }
+  $('pdf').addEventListener('click', async function () {
+    if (!need()) return;
+    var btn = $('pdf'); btn.disabled = true; say('', 'Making the PDF…');
+    try {
+      await pdfLib();
+      var P = PAPER[$('paper').value] || PAPER.a4, pw = P[0], ph = P[1], m = 26, s = 0.62; // drawing units to PDF points
+      var g = geom($('scale').value, 210), aw = (pw - 2 * m) / s, ah = (ph - 2 * m - 14) / s - 30;
+      var daysPer = Math.max(7, Math.floor((aw - g.nameW) / g.pxd)), rowsPer = Math.max(3, Math.floor((ah - HEAD) / ROW));
+      var nr = g.rows.length, chunksD = [], chunksR = [];
+      for (var d = g.a; d < g.b; d += daysPer) chunksD.push([d, Math.min(g.b, d + daysPer)]);
+      for (var r = 0; r < nr; r += rowsPer) chunksR.push([r, Math.min(nr, r + rowsPer)]);
+      if (!chunksR.length) chunksR.push([0, 0]);
+      if (chunksD.length * chunksR.length > 300) throw new Error('big');
+      var doc = await PDFLib.PDFDocument.create(), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica), total = chunksD.length * chunksR.length, n = 0;
+      doc.setTitle(pj.name || 'Gantt chart'); doc.setCreator('GetToolNest Gantt Chart Maker');
+      for (var ci = 0; ci < chunksD.length; ci++) for (var ri = 0; ri < chunksR.length; ri++) {
+        var pg = pageSvg(g, chunksR[ri][0], chunksR[ri][1], chunksD[ci][0], chunksD[ci][1], pj.name + (total > 1 ? '  ·  ' + nice(chunksD[ci][0]) + ' – ' + nice(chunksD[ci][1] - 1) : ''));
+        var c = await raster(pg, s * 2.8), img = await doc.embedPng(await (await blobOf(c)).arrayBuffer()), page = doc.addPage([pw, ph]);
+        page.drawImage(img, { x: m, y: ph - m - pg.H * s, width: pg.W * s, height: pg.H * s });
+        if (total > 1) page.drawText('Page ' + (++n) + ' of ' + total, { x: m, y: m / 2, size: 8, font: font, color: PDFLib.rgb(0.45, 0.48, 0.55) });
+        say('', 'Making the PDF… ' + Math.round((ci * chunksR.length + ri + 1) / total * 100) + '%');
+      }
+      var out = await doc.save(); download(new Blob([out], { type: 'application/pdf' }), fileName('pdf'));
+      say('ok', 'Saved a ' + (total === 1 ? 'one-page' : total + '-page') + ' landscape PDF · ' + fmtBytes(out.length) + (total > 1 ? '. Each page shows the task names, so pages can be read on their own.' : ''));
+    } catch (e) { say('bad', e && e.message === 'big' ? 'This project would need more than 300 pages. Switch the scale to Weeks or Months and try again.' : 'Could not make the PDF. Reload the page and try again.'); }
+    btn.disabled = false;
+  });
+
+  // ---------- backup ----------
+  $('json').addEventListener('click', function () { download(new Blob([JSON.stringify({ app: 'GetToolNest Gantt Chart', version: 1, name: pj.name, tasks: pj.tasks }, null, 1)], { type: 'application/json' }), fileName('json')); say('ok', 'Saved a backup of this project.'); });
+  $('imp').addEventListener('click', function () { $('impFile').click(); });
+  function clean(d) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.tasks)) throw new Error('bad');
+    var seen = {}, tasks = d.tasks.slice(0, 2000).map(function (t) {
+      if (!t || typeof t !== 'object' || isNaN(dn(t.start))) throw new Error('bad');
+      var id = String(t.id || uid()).slice(0, 40); if (seen[id]) id = uid(); seen[id] = 1;
+      var e = isNaN(dn(t.end)) || dn(t.end) < dn(t.start) ? t.start : t.end;
+      return { id: id, name: String(t.name == null ? 'Task' : t.name).slice(0, 120), start: t.start, end: t.ms ? t.start : e, progress: Math.max(0, Math.min(100, Math.round(+t.progress || 0))), group: String(t.group || '').slice(0, 60), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : COLORS[0], deps: Array.isArray(t.deps) ? t.deps.map(String).slice(0, 50) : [], ms: !!t.ms };
+    });
+    tasks.forEach(function (t) { t.deps = t.deps.filter(function (x) { return seen[x] && x !== t.id; }); });
+    return { id: typeof d.id === 'string' ? d.id.slice(0, 40) : uid(), name: String(d.name || 'Imported project').slice(0, 80), at: +d.at || Date.now(), tasks: tasks };
+  }
+  $('impFile').addEventListener('change', function () {
+    var f = $('impFile').files[0]; $('impFile').value = ''; if (!f) return;
+    if (f.size > 10e6) { say('bad', 'That file is too big.'); return; }
+    f.text().then(function (t) { var p = clean(JSON.parse(t)); p.id = uid(); store.projects.push(p); openProject(p); say('ok', 'Restored "' + p.name + '" with ' + p.tasks.length + ' tasks.'); })
+      .catch(function () { say('bad', 'That file is not a Gantt chart backup. Use a file made with “Backup (JSON)”, or import a CSV.'); });
+  });
+
+  // ---------- start ----------
+  try { var pr = JSON.parse(localStorage.getItem(KEY + '-prefs')); if (pr) { if (/^(day|week|month)$/.test(pr.scale)) $('scale').value = pr.scale; $('crit').checked = !!pr.crit; } } catch (e) {}
+  load(); fillProjects(); changed(); requestAnimationFrame(function () { scrollToDay(pj.tasks.length ? Math.min(summary(pj.tasks).a, today()) : today()); });
+  var lastW = window.innerWidth;
+  window.addEventListener('resize', function () { if ((window.innerWidth < 600) !== (lastW < 600)) draw(); lastW = window.innerWidth; });
+  window.addEventListener('storage', function (e) { if (e.key === KEY) { load(); fillProjects(); sel = null; changed(true); } });
+})();
+</script>
