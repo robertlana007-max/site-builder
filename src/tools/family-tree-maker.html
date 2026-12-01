@@ -205,7 +205,7 @@
           var vals = [], ks = [];
           b.mem.forEach(function (m) {
             var f = pf[m]; if (!f || !(f.a && inC[f.a] && gen[f.a] === gi - 1 || f.b && inC[f.b] && gen[f.b] === gi - 1)) return;
-            var sib = f.kids.filter(function (k) { return inC[k] && gen[k] === gi; }).map(function (k, i) { return [k, (year(P[k] && P[k].born) || 0) * 100 + i]; }).sort(function (x, y) { return x[1] - y[1]; }).map(function (x) { return x[0]; }), r = sib.indexOf(m), k = sib.length;
+            var sib = f.kids.filter(function (k) { return inC[k] && gen[k] === gi; }).map(function (k, i) { return [k, (year(P[k] && P[k].born) || 9999) * 1000 + i]; }).sort(function (x, y) { return x[1] - y[1]; }).map(function (x) { return x[0]; }), r = sib.indexOf(m), k = sib.length;
             vals.push(fx(f) + (r - (k - 1) / 2) * (CW + GAP) - b['o' + m]); ks.push(fx(f) + r * 0.001);
           });
           want.push(vals.length ? vals.reduce(function (s, v) { return s + v; }, 0) / vals.length : b.X);
@@ -695,11 +695,20 @@
     if (mode === 'pages' && fitS < READ) s = READ;
     var cols = Math.max(1, Math.ceil(sv.w * s / aw - 0.02)), rows = Math.max(1, Math.ceil(sv.h * s / ah - 0.02));
     if (cols * rows > 200) { s = Math.max(fitS, Math.sqrt(aw * ah * 200 / (sv.w * sv.h)) * 0.95); cols = Math.ceil(sv.w * s / aw - 0.02); rows = Math.ceil(sv.h * s / ah - 0.02); }
-    var doc = await PDFLib.PDFDocument.create(), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica), total = cols * rows, n = 0;
+    var doc = await PDFLib.PDFDocument.create(), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica), n = 0, tiles = [];
+    var tw0 = aw / s, th0 = ah / s;
+    for (var r0 = 0; r0 < rows; r0++) for (var c0 = 0; c0 < cols; c0++) {
+      var tx = sv.x + c0 * tw0, ty = sv.y + r0 * th0;
+      // leave out pages that would be blank
+      if (cols * rows > 1 && sv.boxes && !sv.boxes.some(function (b) { return b.x2 > tx && b.x1 < tx + tw0 && b.y2 > ty && b.y1 < ty + th0; })) continue;
+      tiles.push([r0, c0]);
+    }
+    var total = tiles.length;
     doc.setTitle(title || 'Chart'); doc.setCreator('GetToolNest');
     var tw = aw / s, th = ah / s, dpp = Math.min(3, Math.max(1.5, 2.6)); // canvas pixels per PDF point
-    if (total === 1) { tw = sv.w; th = sv.h; }
-    for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+    if (cols * rows === 1) { tw = sv.w; th = sv.h; }
+    for (var ti = 0; ti < tiles.length; ti++) {
+      var r = tiles[ti][0], c = tiles[ti][1];
       var vx = sv.x + c * tw, vy = sv.y + r * th, vw = Math.min(tw, sv.x + sv.w - vx), vh = Math.min(th, sv.y + sv.h - vy);
       var pxW = vw * s * dpp, pxH = vh * s * dpp, lim = Math.min(1, 7000 / Math.max(pxW, pxH)); pxW *= lim; pxH *= lim;
       var cv2 = await rasterSvg(svgOf(sv, vx, vy, vw, vh, pxW, pxH), pxW, pxH), bytes = await (await canvasBlob(cv2)).arrayBuffer();
@@ -707,16 +716,22 @@
       var ox = total === 1 ? (pw - w) / 2 : m, oy = total === 1 ? (ph - h) / 2 + foot / 2 : ph - m - h;
       page.drawImage(img, { x: ox, y: oy, width: w, height: h });
       if (total > 1) {
-        var label = 'Page ' + (++n) + ' of ' + total + '  ·  row ' + (r + 1) + ', column ' + (c + 1);
+        var label = 'Page ' + (++n) + ' of ' + total + '  ·  row ' + (r + 1) + ' of ' + rows + ', column ' + (c + 1) + ' of ' + cols;
         page.drawText(label, { x: m, y: m / 2 + 2, size: 8, font: font, color: PDFLib.rgb(0.45, 0.48, 0.55) });
         page.drawRectangle({ x: ox, y: oy, width: w, height: h, borderColor: PDFLib.rgb(0.85, 0.87, 0.9), borderWidth: 0.5 });
       }
-      if (onPct) onPct((r * cols + c + 1) / total);
+      if (onPct) onPct((ti + 1) / total);
     }
     var out = await doc.save();
     return { bytes: out, pages: total, land: land };
   }
-  function drawing() { layout(); var b = bounds(), pad = 24; return { x: b.x1 - pad, y: b.y1 - pad, w: b.x2 - b.x1 + pad * 2, h: b.y2 - b.y1 + pad * 2, inner: render({ plain: true }) }; }
+  function drawing() {
+    layout(); var b = bounds(), pad = 24, boxes = [], pos = L.pos;
+    Object.keys(pos).forEach(function (id) { var q = pos[id]; boxes.push({ x1: q.x - CW / 2, x2: q.x + CW / 2, y1: q.y - CH / 2, y2: q.y + CH / 2 }); });
+    tr.fams.forEach(function (f) { var ids = [f.a, f.b].concat(f.kids).filter(function (i) { return i && pos[i]; }); if (ids.length < 2) return;
+      boxes.push({ x1: Math.min.apply(null, ids.map(function (i) { return pos[i].x; })), x2: Math.max.apply(null, ids.map(function (i) { return pos[i].x; })), y1: Math.min.apply(null, ids.map(function (i) { return pos[i].y; })), y2: Math.max.apply(null, ids.map(function (i) { return pos[i].y; })) }); });
+    return { x: b.x1 - pad, y: b.y1 - pad, w: b.x2 - b.x1 + pad * 2, h: b.y2 - b.y1 + pad * 2, inner: render({ plain: true }), boxes: boxes };
+  }
   $('paper').value = guessPaper();
   $('png').addEventListener('click', function () {
     if (!tr.people.length) return say('bad', 'The tree is empty.'); say('', 'Making the image…');

@@ -575,11 +575,20 @@
     if (mode === 'pages' && fitS < READ) s = READ;
     var cols = Math.max(1, Math.ceil(sv.w * s / aw - 0.02)), rows = Math.max(1, Math.ceil(sv.h * s / ah - 0.02));
     if (cols * rows > 200) { s = Math.max(fitS, Math.sqrt(aw * ah * 200 / (sv.w * sv.h)) * 0.95); cols = Math.ceil(sv.w * s / aw - 0.02); rows = Math.ceil(sv.h * s / ah - 0.02); }
-    var doc = await PDFLib.PDFDocument.create(), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica), total = cols * rows, n = 0;
+    var doc = await PDFLib.PDFDocument.create(), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica), n = 0, tiles = [];
+    var tw0 = aw / s, th0 = ah / s;
+    for (var r0 = 0; r0 < rows; r0++) for (var c0 = 0; c0 < cols; c0++) {
+      var tx = sv.x + c0 * tw0, ty = sv.y + r0 * th0;
+      // leave out pages that would be blank
+      if (cols * rows > 1 && sv.boxes && !sv.boxes.some(function (b) { return b.x2 > tx && b.x1 < tx + tw0 && b.y2 > ty && b.y1 < ty + th0; })) continue;
+      tiles.push([r0, c0]);
+    }
+    var total = tiles.length;
     doc.setTitle(title || 'Chart'); doc.setCreator('GetToolNest');
     var tw = aw / s, th = ah / s, dpp = Math.min(3, Math.max(1.5, 2.6)); // canvas pixels per PDF point
-    if (total === 1) { tw = sv.w; th = sv.h; }
-    for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+    if (cols * rows === 1) { tw = sv.w; th = sv.h; }
+    for (var ti = 0; ti < tiles.length; ti++) {
+      var r = tiles[ti][0], c = tiles[ti][1];
       var vx = sv.x + c * tw, vy = sv.y + r * th, vw = Math.min(tw, sv.x + sv.w - vx), vh = Math.min(th, sv.y + sv.h - vy);
       var pxW = vw * s * dpp, pxH = vh * s * dpp, lim = Math.min(1, 7000 / Math.max(pxW, pxH)); pxW *= lim; pxH *= lim;
       var cv2 = await rasterSvg(svgOf(sv, vx, vy, vw, vh, pxW, pxH), pxW, pxH), bytes = await (await canvasBlob(cv2)).arrayBuffer();
@@ -587,17 +596,23 @@
       var ox = total === 1 ? (pw - w) / 2 : m, oy = total === 1 ? (ph - h) / 2 + foot / 2 : ph - m - h;
       page.drawImage(img, { x: ox, y: oy, width: w, height: h });
       if (total > 1) {
-        var label = 'Page ' + (++n) + ' of ' + total + '  ·  row ' + (r + 1) + ', column ' + (c + 1);
+        var label = 'Page ' + (++n) + ' of ' + total + '  ·  row ' + (r + 1) + ' of ' + rows + ', column ' + (c + 1) + ' of ' + cols;
         page.drawText(label, { x: m, y: m / 2 + 2, size: 8, font: font, color: PDFLib.rgb(0.45, 0.48, 0.55) });
         page.drawRectangle({ x: ox, y: oy, width: w, height: h, borderColor: PDFLib.rgb(0.85, 0.87, 0.9), borderWidth: 0.5 });
       }
-      if (onPct) onPct((r * cols + c + 1) / total);
+      if (onPct) onPct((ti + 1) / total);
     }
     var out = await doc.save();
     return { bytes: out, pages: total, land: land };
   }
   function fileName(ext) { return ((ch.name || 'org-chart').replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 60) || 'org-chart') + '.' + ext; }
-  function drawing() { layout(); var b = bounds(), pad = 24; return { x: b.x1 - pad, y: b.y1 - pad, w: b.x2 - b.x1 + pad * 2, h: b.y2 - b.y1 + pad * 2, inner: render({ plain: true }) }; }
+  function drawing() {
+    layout(); var b = bounds(), pad = 24, boxes = [];
+    ch.people.forEach(function (p) { var q = pos[p.id]; if (!q) return; boxes.push({ x1: q.x - CW / 2, x2: q.x + CW / 2 + 14, y1: q.y - CH / 2, y2: q.y + CH / 2 + 14 });
+      var ks = (p.collapsed ? [] : kids[p.id] || []).map(function (k) { return pos[k.id]; }).filter(Boolean);
+      if (ks.length) { var xs = ks.map(function (r) { return r.x; }).concat([q.x]), ys = ks.map(function (r) { return r.y; }).concat([q.y]); boxes.push({ x1: Math.min.apply(null, xs) - CW / 2, x2: Math.max.apply(null, xs) + CW / 2, y1: Math.min.apply(null, ys), y2: Math.max.apply(null, ys) }); } });
+    return { x: b.x1 - pad, y: b.y1 - pad, w: b.x2 - b.x1 + pad * 2, h: b.y2 - b.y1 + pad * 2, inner: render({ plain: true }), boxes: boxes };
+  }
   function download(blob, name) { var a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000); }
   function need() { if (!ch.people.length) { say('bad', 'The chart is empty. Add a person first.'); return false; } return true; }
   $('paper').value = guessPaper();
