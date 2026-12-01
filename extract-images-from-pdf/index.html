@@ -223,6 +223,17 @@
     if (parms.length) data = unpredict(data, parms[parms.length - 1], doc);
     return data;
   }
+  // The JPEG file inside a DCTDecode image. Some PDF makers wrap it in a text encoding (ASCII85, hex) or Flate first; undo those.
+  function jpegBytes(doc, st, fl) {
+    if (fl.length === 1) return st.contents;
+    var pre = fl.slice(0, -1);
+    if (pre.some(function (f) { return !/^(FlateDecode|Fl|LZWDecode|LZW|ASCIIHexDecode|AHx|ASCII85Decode|A85|RunLengthDecode|RL)$/.test(f); })) return null;
+    var d = st.dict.clone(doc.context);
+    d.set(N('Filter'), doc.context.obj(pre.map(function (f) { return N(f); })));
+    d.delete(N('DecodeParms')); d.delete(N('DP'));
+    var b = PL.decodePDFRawStream(PL.PDFRawStream.of(d, st.contents)).decode();
+    return b.length > 2 && b[0] === 0xFF && b[1] === 0xD8 ? b : null;
+  }
   // Colour space -> { n: components, toRGB(values 0..1 array) } or null when unsupported.
   function space(doc, cs, depth) {
     cs = look(doc, cs);
@@ -369,8 +380,9 @@
         PT.say('', 'Extracting image ' + (k + 1) + ' of ' + items.length + '…');
         var fl = filters(doc, d), blob = null, ext = 'png', kind = 'PNG';
         try {
-          if (fl.length === 1 && (fl[0] === 'DCTDecode' || fl[0] === 'DCT')) {
-            blob = new Blob([it.obj.contents], { type: 'image/jpeg' }); ext = 'jpg'; kind = 'JPEG, original';
+          var jpg = fl.length && /^(DCTDecode|DCT)$/.test(fl[fl.length - 1]) ? jpegBytes(doc, it.obj, fl) : null;
+          if (jpg) {
+            blob = new Blob([jpg], { type: 'image/jpeg' }); ext = 'jpg'; kind = 'JPEG, original';
           } else {
             var img = decodeImage(doc, it.obj);
             if (img) blob = await toPng(img);

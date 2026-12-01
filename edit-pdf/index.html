@@ -234,7 +234,7 @@
       var sp = 0, gaps = (it.str.match(/ /g) || []).length;
       if (gaps && f && f.charsToGlyphs) { var letters = 0, known = true; Array.from(it.str).forEach(function (ch) { if (ch === ' ') return; var g = null; try { g = f.charsToGlyphs(ch)[0]; } catch (e) {} if (g && g.width) letters += g.width / 1000 * size; else known = false; }); if (known && it.width > letters) sp = (it.width - letters) / gaps; }
       addBox({ key: n + ':' + idx, str: it.str, left: m[4], top: m[5] - px * asc, width: it.width * scale, height: px * (asc - desc), fontPx: px, family: '"' + it.fontName + '", ' + (st.fontFamily || 'sans-serif'),
-        pdf: { x: it.transform[4], y: it.transform[5], w: it.width, size: size, asc: asc, desc: desc, space: sp },
+        pdf: { x: it.transform[4], y: it.transform[5], w: it.width, size: size, asc: asc, desc: desc, space: sp, ang: Math.atan2(it.transform[1], it.transform[0]) },
         font: { fontId: it.fontName, data: f && f.data && !f.missingFile ? f.data : null, name: (f && f.name) || '', bold: !!(f && f.bold), italic: !!(f && f.italic), family: st.fontFamily || '' } });
       made++;
     });
@@ -531,6 +531,10 @@
       for (var i = 0; i < list.length; i++) {
         var e = list[i], page = doc.getPage(e.page - 1), rgb = function (c) { return PDFLib.rgb(c[0] / 255, c[1] / 255, c[2] / 255); };
         var pad = e.size * .08, size = e.size, font = null, set = null, has = !!e.text.trim(), wide = 0, pic = null;
+        // On a page with a built-in rotation the line runs at an angle in the file, though it looks level on screen.
+        // at(u, v): the point u along the line and v above its baseline; rot: the matching turn for what is drawn.
+        var ang = e.ang || 0, ca = Math.cos(ang), sa = Math.sin(ang), rot = PDFLib.degrees(ang * 180 / Math.PI);
+        var at = function (u, v) { return { x: e.x + u * ca - v * sa, y: e.y + u * sa + v * ca }; };
         if (has && e.data && window.fontkit) { // try the document's own font first
           try {
             if (!(e.fontId in own)) own[e.fontId] = await doc.embedFont(e.data, { subset: false });
@@ -563,22 +567,23 @@
         // Cover the old line (when its words could not be taken out) and, if the new text is longer, the space it needs.
         var cw = e.removed ? (wide > e.w ? wide : 0) : Math.max(e.w, wide), cx = e.removed ? e.x + e.w : e.x;
         if (e.removed && cw) cw -= e.w;
-        if (cw > 0) page.drawRectangle({ x: cx - pad, y: e.y + e.desc * e.size - pad, width: cw + pad * 2, height: e.size * (e.asc - e.desc) + pad * 2, color: rgb(e.bg) });
+        if (cw > 0) { var c0 = at(cx - e.x - pad, e.desc * e.size - pad); page.drawRectangle({ x: c0.x, y: c0.y, width: cw + pad * 2, height: e.size * (e.asc - e.desc) + pad * 2, color: rgb(e.bg), rotate: rot }); }
         if (!e.removed) covered++;
         if (!has) continue;
         if (pic) {
           usedPic++;
-          page.drawImage(pic.img, { x: e.x - 1 * size / 100, y: e.y - (pic.h - pic.asc), width: pic.w, height: pic.h });
+          var p0 = at(-size / 100, -(pic.h - pic.asc));
+          page.drawImage(pic.img, { x: p0.x, y: p0.y, width: pic.w, height: pic.h, rotate: rot });
         } else if (mine) {
           usedOwn++;
           var x = e.x;
           e.text.split(' ').forEach(function (word) {
-            if (word) { page.drawText(word, { x: x, y: e.y, size: size, font: font, color: rgb(e.ink) }); x += font.widthOfTextAtSize(word, size); }
+            if (word) { var w0 = at(x - e.x, 0); page.drawText(word, { x: w0.x, y: w0.y, size: size, font: font, color: rgb(e.ink), rotate: rot }); x += font.widthOfTextAtSize(word, size); }
             x += gap;
           });
         } else {
           usedStd++;
-          page.drawText(e.text, { x: e.x, y: e.y, size: size, font: font, color: rgb(e.ink) });
+          page.drawText(e.text, { x: e.x, y: e.y, size: size, font: font, color: rgb(e.ink), rotate: rot });
         }
       }
       var note = 'Saved ' + list.length + (list.length === 1 ? ' change' : ' changes');
