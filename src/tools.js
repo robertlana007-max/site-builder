@@ -8307,5 +8307,215 @@ module.exports = [
       ]
     ],
     "icon": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"1.5\"/><path d=\"M12 16v4M8 20h8M6.5 12.5c1.5-3 3-4 4.5-2s3 1 4.5-2\"/>"
+  },
+  {
+    "slug": "flowchart-maker",
+    "cat": "Generators",
+    "name": "Flowchart Maker",
+    "title": "Flowchart Maker - Free Online Flow Diagram, PNG, SVG & PDF",
+    "desc": "Draw flowcharts by drag and drop: start/end, process, decision and input/output shapes, smart arrows, auto layout and text-to-chart. Export PNG, SVG, PDF.",
+    "card": "Drag-and-drop flowcharts with smart arrows.",
+    "intro": "Draw clear flowcharts in your browser. Add start/end, process, decision, input/output and note shapes, then join them with arrows that snap to the shapes and follow them when you move things. Label arrows with Yes and No, arrange everything with one click, or type your steps as a list and let the tool draw the chart. Charts save in this browser and download as PNG, SVG or PDF. Works with a finger on phones, and nothing is uploaded.",
+    "steps": [
+      "Click a shape button to add a step under the selected shape, or drag it onto the chart.",
+      "Double-tap a shape or arrow to type, and drag a blue dot onto another shape to join them.",
+      "Press Auto layout to tidy up, or make the whole chart from text.",
+      "Download a PNG, SVG or PDF, or export JSON to keep editing later."
+    ],
+    "faq": [
+      [
+        "What shapes does a flowchart use?",
+        "Rounded shapes mark the start and end, rectangles are steps (processes), diamonds are decisions with answers like Yes and No, slanted parallelograms are inputs and outputs, and notes add comments. This tool has all five."
+      ],
+      [
+        "Can I make a flowchart from text?",
+        "Yes. Open “Make a flowchart from text” and write one step per line. A line ending in a question mark becomes a decision; put its answers underneath, indented, like “Yes: Pack the order”. You can also write arrows such as “Start -> Check -> End” and “Check -> Fix : no”."
+      ],
+      [
+        "Do the arrows stay attached when I move shapes?",
+        "Yes. Arrows attach to the sides of shapes and re-route at right angles whenever you move or resize a shape. You can also choose which side an arrow leaves from or arrives at."
+      ],
+      [
+        "Can I use it on a phone?",
+        "Yes. Tap to select, double-tap to type, drag to move, pinch to zoom, and use the Connect button to join two shapes with taps."
+      ],
+      [
+        "Which file formats can I download?",
+        "PNG for documents and chat, SVG for a sharp picture you can edit in other apps, and PDF on A4, Letter or A3, split over several pages for very long charts. Export JSON saves the chart so you can import and edit it again."
+      ],
+      [
+        "Where are my flowcharts saved?",
+        "Only in this browser on this device. Nothing is uploaded. Export JSON to keep a backup or move a chart to another device."
+      ]
+    ],
+    "icon": "<rect x=\"8\" y=\"2\" width=\"8\" height=\"5\" rx=\"2.5\"/><path d=\"M12 7v2M12 9l4 4-4 4-4-4z\"/><path d=\"M12 17v2\"/><rect x=\"8\" y=\"19\" width=\"8\" height=\"3\" rx=\"1\"/><path d=\"M16 13h3v6h-3\"/>"
+  },
+  {
+    "slug": "gantt-chart-maker",
+    "cat": "Time tools",
+    "name": "Gantt Chart Maker",
+    "title": "Gantt Chart Maker - Free Online Project Timeline, CSV & PDF",
+    "desc": "Plan projects on a Gantt chart: tasks, milestones, dependencies, progress, groups and critical path. Drag bars, import/export CSV, download PNG or PDF.",
+    "card": "Project timelines with tasks and milestones.",
+    "intro": "Plan any project on a clear timeline. Add tasks with a start date and a duration or end date, milestones, groups and colours, and link tasks so one starts when another finishes. Drag bars to move or stretch them, with a mouse or a finger, and later tasks move along. See progress, today’s date, weekends and the critical path, by day, week or month. Import and export CSV, and download a PNG or a landscape PDF over several pages. Saved only in your browser.",
+    "steps": [
+      "Press “+ Task” or “+ Milestone” and type a name, start date and duration.",
+      "Choose under “Starts after” which tasks it waits for; it moves to start after them.",
+      "Drag bars to change dates, move the Done slider, and tick Critical path.",
+      "Download a PNG or PDF, or export a CSV for your spreadsheet."
+    ],
+    "faq": [
+      [
+        "What is a Gantt chart?",
+        "A Gantt chart is a timeline of a project: each task is a horizontal bar from its start to its end date, so you can see what happens when, what overlaps, and what is late."
+      ],
+      [
+        "How do dependencies work?",
+        "They are finish-to-start: a task that waits for another cannot start until that task has finished. When you move or lengthen a task, the tasks that wait for it move later automatically. Links that would create a loop are not allowed."
+      ],
+      [
+        "What is the critical path?",
+        "It is the chain of linked tasks with no spare time. If any of them is late, the whole project finishes late. Tick Critical path to show those tasks in red."
+      ],
+      [
+        "Can I import my tasks from Excel or Google Sheets?",
+        "Yes. Save or download your sheet as CSV with columns such as Task, Start, End or Duration, Group, Progress, Milestone and Depends on, then use Import CSV. Export CSV gives you the same format back."
+      ],
+      [
+        "How do I print a long project?",
+        "Download PDF makes landscape pages on A4, Letter or A3. Long projects are split across pages by time and by rows, and every page repeats the task names. Switch to Weeks or Months for fewer pages."
+      ],
+      [
+        "Are my projects private?",
+        "Yes. They are saved only in this browser on this device and never uploaded. Use Backup (JSON) or Export CSV to keep a copy."
+      ]
+    ],
+    "icon": "<path d=\"M3 3v18h18\"/><rect x=\"6\" y=\"6\" width=\"7\" height=\"3\" rx=\"1\"/><rect x=\"10\" y=\"11\" width=\"8\" height=\"3\" rx=\"1\"/><path d=\"M17 17.5l1.5-1.5 1.5 1.5-1.5 1.5z\"/>"
+  },
+  {
+    "slug": "org-chart-maker",
+    "cat": "Generators",
+    "name": "Org Chart Maker",
+    "title": "Org Chart Maker - Free Organizational Chart from Excel or CSV",
+    "desc": "Make an organisation chart from a list or by adding people: tidy tree layout, department colours, photos, fold teams. Paste from Excel, export PNG, SVG, PDF.",
+    "card": "Organisation charts from a list or by hand.",
+    "intro": "Draw an organisation chart in minutes. Paste a list of names, roles, managers and departments straight from Excel or Google Sheets, import a CSV, or add people one by one on the chart. The tidy tree layout keeps everyone neatly spaced, top to bottom or left to right, with department colours, optional photos and teams you can fold away. Drag someone onto a new manager to reorganise. Download PNG, SVG or a multi-page PDF for big charts. Saved only in your browser.",
+    "steps": [
+      "Paste Name, Role, Manager and Department rows from a spreadsheet, or import a CSV.",
+      "Or tap a person and use + Report, + Colleague or + Manager above.",
+      "Drag people onto a new manager, change colours, add photos and fold teams.",
+      "Download a PNG, SVG or PDF, or export CSV and JSON."
+    ],
+    "faq": [
+      [
+        "How do I make an org chart from Excel?",
+        "Put one person per row with their name, job title, the name of their manager and their department. Select the cells, copy, and paste them into “Make or edit the chart from a list”, then press the button. You can also save the sheet as CSV and use Import CSV."
+      ],
+      [
+        "What if two people have the same name?",
+        "Add an ID column and a Manager ID column, and the chart links people by ID. Export CSV does this for you when names repeat."
+      ],
+      [
+        "Can I add photos?",
+        "Yes. Select a person and press Add photo. The picture is cropped to a circle and made small so it can be saved in the browser."
+      ],
+      [
+        "How do I print a big organisation chart?",
+        "Choose “Readable (more pages if needed)” and press Download PDF. Big charts are split into pages that each say their row and column, so you can tape them together. Stacking big teams and folding branches also helps."
+      ],
+      [
+        "Can I change the layout direction?",
+        "Yes. Choose Top to bottom or Left to right. “Stack big teams” shows teams of four or more people without reports in a column to save space."
+      ],
+      [
+        "Is my staff data private?",
+        "Yes. Everything stays in this browser on this device and is never uploaded."
+      ]
+    ],
+    "icon": "<rect x=\"9\" y=\"3\" width=\"6\" height=\"4\" rx=\"1\"/><rect x=\"3\" y=\"17\" width=\"6\" height=\"4\" rx=\"1\"/><rect x=\"15\" y=\"17\" width=\"6\" height=\"4\" rx=\"1\"/><path d=\"M12 7v5M6 17v-5h12v5\"/>"
+  },
+  {
+    "slug": "family-tree-maker",
+    "cat": "Generators",
+    "name": "Family Tree Maker",
+    "title": "Family Tree Maker - Free Online, GEDCOM Import & Export, PDF",
+    "desc": "Build your family tree: parents, partners, children and siblings, remarriages and half-siblings, photos and dates. GEDCOM 5.5.1 import/export, PNG and PDF.",
+    "card": "Family trees with photos and GEDCOM.",
+    "intro": "Build your family tree in your browser. Add parents, partners, children and brothers or sisters from any person, with names written the way your family writes them, birth and death years, birthplaces and photos. Couples sit side by side with their children below, and several partners, divorces and half-siblings are drawn clearly. Zoom and pan on any screen. Download PNG, SVG or a PDF over several pages, and import or export GEDCOM 5.5.1 to work with other family history programs. Nothing is uploaded.",
+    "steps": [
+      "Press New and type the first person’s name, or start from the example.",
+      "Use + Parent, + Partner, + Child and + Brother or sister to grow the tree.",
+      "Add years, places and photos, and mark separated or divorced couples.",
+      "Download a PNG or PDF, or export GEDCOM for other programs."
+    ],
+    "faq": [
+      [
+        "Can someone have more than one partner?",
+        "Yes. Press + Partner again for each partner. Each partnership keeps its own children, so half-brothers and half-sisters appear under the right couple. You can mark a partnership as separated or divorced."
+      ],
+      [
+        "What is GEDCOM?",
+        "GEDCOM is the standard file format for family trees, used by most genealogy programs and websites. This tool imports and exports GEDCOM 5.5.1 with names, sex, birth and death dates, birthplace and families. Photos are kept in the JSON backup instead."
+      ],
+      [
+        "How should I write names?",
+        "Write each name the way it is normally written, in any language or order. The optional family name field marks the surname for GEDCOM and sorting, but it is not required."
+      ],
+      [
+        "What if I only know an approximate date?",
+        "Write “c. 1900”, “about 1900”, “before 1920” or a range like “1910–1915”. They are kept as approximate dates in GEDCOM. Type ? in Died if someone has died but the date is unknown."
+      ],
+      [
+        "Can I print a big family tree?",
+        "Yes. Download PDF on A4, Letter or A3, either as one page or as several readable pages that say their row and column so you can join them into a poster."
+      ],
+      [
+        "Is my family information private?",
+        "Yes. Trees are saved only in this browser on this device. Nothing is uploaded. Download a backup or GEDCOM file to keep a copy."
+      ]
+    ],
+    "icon": "<circle cx=\"12\" cy=\"4.5\" r=\"2.5\"/><circle cx=\"5\" cy=\"19\" r=\"2.5\"/><circle cx=\"12\" cy=\"19\" r=\"2.5\"/><circle cx=\"19\" cy=\"19\" r=\"2.5\"/><path d=\"M12 7v5M5 16.5V12h14v4.5M12 12v4.5\"/>"
+  },
+  {
+    "slug": "audio-volume-booster",
+    "cat": "Media tools",
+    "name": "Audio Volume Booster",
+    "title": "Audio Volume Booster - Make Audio & Video Louder, Normalize LUFS",
+    "desc": "Make MP3, WAV and video sound louder or quieter without distortion. Gain with limiter, loudness (LUFS) or peak normalize, 5-band EQ. Save MP3, WAV or video.",
+    "card": "Make audio or video louder, no distortion.",
+    "intro": "Make a song, voice recording or video louder or quieter in your browser. Change the volume in decibels with a limiter that stops crackling, match a target loudness such as −14 LUFS for streaming or −23 LUFS for broadcast (EBU R128), or set the loudest peak. Shape the sound with a 5-band equaliser and presets like Voice clarity and Bass boost, compare before and after, then save MP3 or WAV, or keep your video and replace only its sound. Files are never uploaded.",
+    "steps": [
+      "Choose or drop an audio file or a video.",
+      "Pick Boost or lower, Match a loudness, or Peak normalise, and keep the limiter on.",
+      "Optionally choose an equaliser preset, then press Play to compare Before and After.",
+      "Save as MP3, WAV or a video with the new sound."
+    ],
+    "faq": [
+      [
+        "How do I make audio louder without distortion?",
+        "Boost the volume and keep “Prevent distortion” switched on. The limiter gently holds back the loudest moments so the sound never goes over the ceiling (−1 dBFS by default), so it does not crackle. If the note says the limiter is working very hard, use a smaller boost."
+      ],
+      [
+        "What is LUFS?",
+        "LUFS (loudness units relative to full scale) measures how loud audio sounds to people on average, using the ITU-R BS.1770 / EBU R128 method. Streaming services aim for about −14 LUFS, podcasts −16 LUFS and TV and radio −23 LUFS."
+      ],
+      [
+        "What is the difference between loudness and peak normalisation?",
+        "Loudness normalisation makes files sound equally loud. Peak normalisation only raises the volume until the single loudest moment reaches a level, so one loud bang can stop the rest getting louder."
+      ],
+      [
+        "Can I make a video louder?",
+        "Yes. Drop in an MP4, MOV, WebM or MKV video. The picture is kept exactly as it is and only the sound is replaced with the louder version. The video engine downloads once (about 32 MB)."
+      ],
+      [
+        "Which formats can I save?",
+        "MP3 (128 to 320 kbps) and WAV for audio, and the same container (MP4, MOV, WebM or MKV) for videos."
+      ],
+      [
+        "Is my file uploaded?",
+        "No. Everything is processed in your browser on your device."
+      ]
+    ],
+    "icon": "<path d=\"M4 9v6h4l5 4V5L8 9z\"/><path d=\"M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12\"/><path d=\"M21 3v3M19.5 4.5h3\"/>"
   }
 ];

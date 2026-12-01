@@ -1,6 +1,11 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: tr
 module.exports = {
+"audio-volume-booster":["ses yükseltme","mp3 sesini artırma","video sesini yükseltme","ses normalleştirme"],
+"family-tree-maker":["soy ağacı","aile ağacı","soy ağacı oluştur","şecere"],
+"org-chart-maker":["organizasyon şeması","organizasyon şeması oluştur","şirket yapısı","organigram"],
+"gantt-chart-maker":["gantt şeması","proje zaman çizelgesi","gantt çizelgesi oluştur","iş planı"],
+"flowchart-maker":["akış şeması","akış diyagramı oluştur","online akış şeması","süreç diyagramı"],
 "online-whiteboard":["online beyaz tahta","dijital tahta","çizim tahtası","sanal beyaz tahta"],
 "chart-maker":["grafik oluşturma","pasta grafik yapma","sütun grafik","çizgi grafik oluştur"],
 "image-to-svg":["resmi svg ye çevirme","png svg dönüştürme","resmi vektöre çevirme","logo vektör yapma"],

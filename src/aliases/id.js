@@ -1,6 +1,11 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: id
 module.exports = {
+"audio-volume-booster":["memperbesar suara audio","menaikkan volume mp3","memperkeras suara video","normalisasi audio"],
+"family-tree-maker":["silsilah keluarga","pohon keluarga","membuat silsilah keluarga","bagan silsilah"],
+"org-chart-maker":["struktur organisasi","bagan organisasi","membuat struktur organisasi","org chart"],
+"gantt-chart-maker":["gantt chart","jadwal proyek","membuat gantt chart","timeline proyek"],
+"flowchart-maker":["membuat flowchart","diagram alir","flowchart online","bagan alir"],
 "online-whiteboard":["papan tulis online","whiteboard online gratis","papan gambar","papan tulis digital"],
 "chart-maker":["membuat grafik","pembuat diagram","diagram lingkaran online","grafik batang"],
 "image-to-svg":["gambar ke svg","png ke svg","ubah gambar jadi vektor","vektor logo"],
