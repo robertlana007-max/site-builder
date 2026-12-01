@@ -166,16 +166,19 @@
     if (f !== '' || row.length) { row.push(f); rows.push(row); }
     return rows;
   }
+  var SEP = /\s[-–—=]\s|\S:\s/, SPLIT = /^(.*?)(?:\s+[-–—=]\s+|\s*:\s+)(.*)$/;
   function parseCards(text) {
     text = String(text || '').replace(/^\uFEFF/, '');
     var lines = text.split(/\r?\n/).filter(function (l) { return l.trim(); }), rows;
     if (!lines.length) return [];
     if (lines.some(function (l) { return l.indexOf('\t') !== -1; })) rows = parseDelimited(text, '\t');
-    else if (lines.filter(function (l) { return /\s[-–—]\s|\s=\s|\s:\s/.test(l); }).length >= Math.ceil(lines.length / 2)) {
-      rows = lines.map(function (l) { var m = l.match(/^(.*?)\s+(?:[-–—=]|:)\s+(.*)$/); return m ? [m[1], m[2]] : [l]; });
+    else if (lines.filter(function (l) { return SEP.test(l); }).length >= Math.ceil(lines.length / 2)) {
+      rows = lines.map(function (l) { var m = l.match(SPLIT); return m ? [m[1], m[2]] : [l]; });
     } else if (lines.some(function (l) { return l.indexOf(';') !== -1; }) && !lines.some(function (l) { return l.indexOf(',') !== -1; })) rows = parseDelimited(text, ';');
     else if (lines.some(function (l) { return l.indexOf(',') !== -1; })) rows = parseDelimited(text, ',');
     else rows = lines.map(function (l) { return [l]; });
+    // a line with no back yet may still use "term - meaning" or "term: meaning" (lists that mix formats)
+    rows = rows.map(function (r) { var m = r.length < 2 || (r.length === 2 && !String(r[1]).trim()) ? String(r[0] || '').match(SPLIT) : null; return m ? [m[1], m[2]] : r; });
     rows = rows.map(function (r) { return [String(r[0] || '').trim(), r.slice(1).join(', ').trim()]; }).filter(function (r) { return r[0] || r[1]; });
     if (rows.length && /^(front|term|question|word)$/i.test(rows[0][0]) && /^(back|definition|answer|meaning)$/i.test(rows[0][1])) rows.shift();
     return rows.map(function (r) { return { front: r[0], back: r[1] }; });

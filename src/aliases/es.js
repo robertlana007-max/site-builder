@@ -1,6 +1,11 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: es
 module.exports = {
+"online-whiteboard":["pizarra online","pizarra digital","pizarra blanca virtual","dibujar online"],
+"chart-maker":["crear gráficos","hacer gráfico de barras","gráfico circular online","generador de gráficas","gráfico de líneas"],
+"image-to-svg":["imagen a svg","png a svg","vectorizar imagen","convertir imagen a vector","jpg a svg"],
+"ocr-pdf":["ocr pdf","pdf escaneado a texto","hacer pdf buscable","reconocimiento de texto pdf","pdf con búsqueda"],
+"pdf-to-excel":["pdf a excel","convertir pdf a excel","extraer tablas de pdf","pdf a csv","extracto bancario pdf a excel"],
 "meeting-minutes":["acta de reunión","minuta de reunión","plantilla de acta","notas de reunión","tareas de la reunión"],
 "event-budget-planner":["presupuesto de boda","planificador de presupuesto de eventos","presupuesto de fiesta","costo por invitado","presupuesto de cumpleaños"],
 "vehicle-service-tracker":["registro de mantenimiento del coche","control de combustible","consumo de gasolina","recordatorio cambio de aceite","gastos del vehículo"],

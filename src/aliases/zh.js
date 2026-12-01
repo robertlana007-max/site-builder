@@ -1,6 +1,11 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: zh
 module.exports = {
+"online-whiteboard":["在线白板","电子白板","在线画板","手绘白板"],
+"chart-maker":["图表制作","在线做图表","饼图生成器","柱状图制作"],
+"image-to-svg":["图片转svg","png转svg","位图转矢量","图片矢量化"],
+"ocr-pdf":["pdf文字识别","pdf ocr","扫描pdf转文字","可搜索pdf"],
+"pdf-to-excel":["pdf转excel","pdf转换成excel","pdf表格提取","pdf转xlsx"],
 "meeting-minutes":["会议纪要","会议记录模板","会议记录","会议待办事项"],
 "event-budget-planner":["婚礼预算","活动预算规划","派对预算","每位客人成本","婚礼开支"],
 "vehicle-service-tracker":["车辆保养记录","油耗计算","换机油提醒","汽车费用记录","加油记录"],
