@@ -68,6 +68,7 @@
     if (FUNCS[id] || ALIAS[id] || id === 'pi' || id === 'e' || id === 'inf' || id === 'infinity' || vars.indexOf(id) >= 0) return [id];
     if (id.length === 1) return [id];
     if (/\d/.test(id) || id.indexOf('_') >= 0) return [id];
+    if (/^(floor|ceil|ceiling|round|trunc|max|min|mod|gamma|fact|factorial|rand|random|sum|lim|limit|int|integrate|diff|deriv|frac|sgn|det)$/.test(id)) throw new CErr('"' + id + '" is not supported here. Use functions such as sin, cos, tan, ln, log, sqrt, abs and exp.');
     var names = Object.keys(FUNCS).concat(Object.keys(ALIAS), ['pi']).sort(function (a, b) { return b.length - a.length; });
     var out = [], i = 0;
     while (i < id.length) {
@@ -726,6 +727,20 @@
             return done(div(pair === 'sec,tan' ? fn('sec', a.a) : negate(fn('csc', a.a)), lc));
           }
         }
+      }
+      // u-substitution: one factor is f(u) and the other factors are a constant times du/dx (x/(x²+1), x·cos(x²), x²·e^(x³))
+      for (var si = 0; si < 2 * ds.length; si++) { // first u = the inside of a factor, then u = a whole factor (ln(x)/x, tan(x)·sec²(x))
+        var g = ds[si % ds.length], whole = si >= ds.length, inner = whole ? g : g.t === '^' ? (depends(g.e, v) ? (depends(g.b, v) ? null : g.e) : g.b) : g.t === 'f' ? g.a : null;
+        if (!inner || inner.t === 's' || linearCoef(inner, v)) continue;
+        var others = ds.filter(function (f, j) { return j !== si % ds.length; }), du = simplify(derive(inner, v));
+        if (isZero(du)) continue;
+        var ratio = simplify(div(others.length === 1 ? others[0] : mul(others), du));
+        if (depends(ratio, v)) continue;
+        var U = S('u_'), outer = whole ? U : g.t === '^' ? (inner === g.b ? pow(U, g.e) : pow(g.b, U)) : fn(g.n, U);
+        var ru = integ(outer, 'u_', null, depth + 1);
+        if (ru === null) continue;
+        step('Substitution', 'Let u = ' + Tn(inner) + ', so du = ' + Tn(du) + ' d' + v + '. The integral becomes ' + Tn(simplify(mul([ratio, outer]))).replace(/u_/g, 'u') + ' du.');
+        return done(mul([ratio, subst(ru, 'u_', inner)]));
       }
       return null;
     }

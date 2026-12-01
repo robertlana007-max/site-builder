@@ -28,10 +28,40 @@
     });
   };
 
+  // Remove the encryption of a PDF that opens without a password (one only "locked against changes"),
+  // with qpdf compiled to WebAssembly. Resolves to the decrypted bytes; rejects when a password is needed.
+  var qpWasm = null, qpSink = null, qpHooked = false;
+  PT.decrypt = function (bytes) {
+    if (!qpHooked) { // qpdf writes its messages to the console; catch them while it runs
+      qpHooked = true;
+      ['log', 'error', 'warn'].forEach(function (k) { var o = console[k]; console[k] = function () { if (qpSink) qpSink(Array.prototype.join.call(arguments, ' ')); else o.apply(console, arguments); }; });
+    }
+    return (typeof window.Module === 'function' ? Promise.resolve() : new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = '../assets/vendor/qpdf/qpdf.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }))
+      .then(function () { return qpWasm || fetch('../assets/vendor/qpdf/qpdf.wasm').then(function (r) { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then(function (b) { return (qpWasm = b); }); })
+      .then(function (bin) { return window.Module({ wasmBinary: bin, noInitialRun: true }); })
+      .then(function (m) {
+        m.FS.writeFile('/in.pdf', new Uint8Array(bytes));
+        var log = [], code; qpSink = function (t) { log.push(t); };
+        try { code = m.callMain(['--decrypt', '--password=', '/in.pdf', '/out.pdf']); } catch (e) { code = typeof e === 'number' ? e : (e && e.status) || 2; }
+        qpSink = null;
+        if (code === 2) throw new Error(/password/i.test(log.join(' ')) ? 'password' : 'damaged');
+        return m.FS.readFile('/out.pdf');
+      });
+  };
+
   // Open with pdf-lib (for editing). Rejects with a message that is safe to show.
+  // A PDF that opens without a password but is locked against changes is unlocked on the fly.
+  var opened = typeof WeakMap === 'function' ? new WeakMap() : null;
   PT.open = function (file) {
-    return file.arrayBuffer().then(function (buf) { return PDFLib.PDFDocument.load(buf); }).catch(function (e) {
-      throw new Error(/encrypt/i.test(String(e && e.message)) ? '"' + file.name + '" is password protected or locked against changes. Remove the protection first with the free Unlock PDF tool on this site (you need the password), then try again.' : '"' + file.name + '" could not be read as a PDF.');
+    var buf;
+    return file.arrayBuffer().then(function (b) { buf = b; return PDFLib.PDFDocument.load(opened && opened.get(file) || b); }).catch(function (e) {
+      if (!/encrypt/i.test(String(e && e.message))) throw new Error('"' + file.name + '" could not be read as a PDF.');
+      return PT.decrypt(buf).then(function (plain) {
+        if (opened) opened.set(file, plain);
+        return PDFLib.PDFDocument.load(plain);
+      }, function (e2) {
+        throw new Error(e2 && e2.message === 'password' ? '"' + file.name + '" is password protected. Remove the password first with the free Unlock PDF tool on this site (you need the password), then try again.' : '"' + file.name + '" could not be read as a PDF.');
+      });
     });
   };
 

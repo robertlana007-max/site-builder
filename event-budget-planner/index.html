@@ -31,7 +31,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="../assets/style.css?v=b27d47f922">
 <script src="../assets/tools-index.js?v=50564cf374"></script>
-<script src="../assets/site.js?v=e887c7fc66"></script>
+<script src="../assets/site.js?v=6be77eee3b"></script>
 <script>window.FIREBASE_CONFIG={"apiKey":"AIzaSyCqeIkR-rHXuJc-2n7el3zyFf51aN2yYsA","authDomain":"gettoolnest-d0f2e.firebaseapp.com","projectId":"gettoolnest-d0f2e","storageBucket":"gettoolnest-d0f2e.firebasestorage.app","messagingSenderId":"767749992795","appId":"1:767749992795:web:db89d1757c3d3a611bea7e"};</script><script defer src="../assets/cloud.js"></script>
 
 
@@ -468,6 +468,8 @@
     if (cur || row.length) { row.push(cur); rows.push(row); }
     return rows.filter(function (r) { return r.some(function (x) { return x.trim(); }); }).map(function (r) { return r.map(function (x) { return x.replace(/^'(?=[=+@\-])/, ''); }); });
   }
+  // a text cell, without the apostrophe our CSV export puts before formula-like text
+  function unq(v) { return String(v || '').trim().replace(/^'(?=[=+@\t\r-])/, ''); }
   function csvCols(head) { var h = head.map(function (x) { return x.trim().toLowerCase(); }); return function (names) { for (var i = 0; i < h.length; i++) if (names.indexOf(h[i]) >= 0) return i; return -1; }; }
   // read a chosen file as text, refusing binary and huge files
   function readText(f, maxMb, exts) {
@@ -997,18 +999,18 @@
       if (cI < 0 && cC < 0) throw new Error('I could not find an Item or Category column in the first row.');
       var e = E(), dp = dpE(), n = 0, bad = 0, nc = 0;
       rows.slice(1).forEach(function (r) {
-        var cn = cC >= 0 ? String(r[cC] || '').trim().slice(0, 40) : '', inm = cI >= 0 ? String(r[cI] || '').trim().slice(0, 80) : '', av = cA >= 0 ? String(r[cA] || '').trim() : '', a = av ? parseAmt(av, dp) : 0, pv = cP >= 0 ? String(r[cP] || '').trim() : '', p = pv ? parseAmt(pv, dp) : 0;
+        var cn = cC >= 0 ? unq(r[cC]).slice(0, 40) : '', inm = cI >= 0 ? unq(r[cI]).slice(0, 80) : '', av = cA >= 0 ? String(r[cA] || '').trim() : '', a = av ? parseAmt(av, dp) : 0, pv = cP >= 0 ? String(r[cP] || '').trim() : '', p = pv ? parseAmt(pv, dp) : 0;
         if (isNaN(a) || isNaN(p)) { bad++; return; }
         cn = cn || 'Other';
         var c = e.cats.filter(function (x) { return x.n.toLowerCase() === cn.toLowerCase(); })[0];
         if (!c) { if (e.cats.length >= 60) { bad++; return; } c = { id: uid(), n: cn, plan: 0 }; e.cats.push(c); nc++; }
         if (cPl >= 0 && !c.plan) { var pl = parseAmt(r[cPl], dp); if (pl > 0) c.plan = pl; }
         if (!inm) return;
-        var vn = cV >= 0 ? String(r[cV] || '').trim().slice(0, 80) : '', v = null;
+        var vn = cV >= 0 ? unq(r[cV]).slice(0, 80) : '', v = null;
         if (vn) { v = e.vendors.filter(function (x) { return x.n.toLowerCase() === vn.toLowerCase(); })[0]; if (!v) { v = { id: uid(), n: vn, role: '', phone: '', email: '', web: '', note: '' }; e.vendors.push(v); } }
         if (e.items.length >= 2000) { bad++; return; }
         var due = cD >= 0 ? normDate(r[cD]) : '', pd = cPD >= 0 ? normDate(r[cPD]) : '';
-        e.items.push({ id: uid(), cid: c.id, n: inm, ven: v ? v.id : '', cost: a, paid: Math.min(p, a || p), paidD: isIso(pd) ? pd : '', due: isIso(due) ? due : '', note: cN >= 0 ? String(r[cN] || '').trim().slice(0, 200) : '' });
+        e.items.push({ id: uid(), cid: c.id, n: inm, ven: v ? v.id : '', cost: a, paid: Math.min(p, a || p), paidD: isIso(pd) ? pd : '', due: isIso(due) ? due : '', note: cN >= 0 ? unq(r[cN]).slice(0, 200) : '' });
         n++;
       });
       if (!n && !nc) throw new Error('No row could be read. Amounts must be numbers, like 250 or 99.50.');

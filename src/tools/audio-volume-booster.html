@@ -1,0 +1,748 @@
+<style>
+.avb-name { margin: 0 0 12px; font-weight: 600; overflow-wrap: anywhere; }
+.avb-sub { font-size: 14px; color: var(--muted); margin: 6px 0 14px; }
+.avb-check { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 4px 0 10px; cursor: pointer; font-weight: 400; }
+.avb-check input { width: 18px; height: 18px; margin: 0; flex: none; }
+.avb-box { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 14px 0; }
+.avb-box h3 { margin: 0 0 10px; font-size: 16px; }
+.avb-mode { display: flex; flex-wrap: wrap; margin-bottom: 14px; }
+.avb-row { display: grid; grid-template-columns: minmax(92px, 130px) 1fr 64px; align-items: center; gap: 10px; margin: 6px 0; font-size: 14.5px; }
+.avb-row label { margin: 0; font-weight: 600; font-size: 14px; }
+.avb-row input[type=range] { width: 100%; min-width: 0; }
+.avb-row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.avb-gain { display: flex; align-items: center; gap: 10px; }
+.avb-gain input[type=range] { flex: 1; min-width: 0; }
+.avb-gain input[type=number] { width: 92px; flex: none; }
+.avb-cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0 4px; }
+.avb-cmp div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg); }
+.avb-cmp span { display: block; font-size: 13px; color: var(--muted); }
+.avb-cmp b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.avb-ab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.avb-ab-row .btn { min-height: 40px; padding: 8px 16px; }
+.avb-seek { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.avb-seek input { flex: 1; min-width: 0; }
+.avb-wave { display: block; width: 100%; height: 70px; margin-top: 10px; border-radius: 8px; background: var(--field, transparent); }
+.avb-note { font-size: 14px; margin: 8px 0 0; }
+.avb-note.warn { color: var(--bad); }
+</style>
+<div class="drop" id="drop" tabindex="0" role="button"><b>Click or drop an audio file or a video here</b>MP3, WAV, M4A, OGG, FLAC, WebM, MP4, MOV and more. It stays on your device and is never uploaded.</div>
+<input type="file" id="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.mp4,.m4v,.mov,.mkv,.3gp,.avi,.amr,.wma" hidden data-nomemo>
+<p class="msg" id="msg" aria-live="polite"></p>
+<div class="meter" id="bar" hidden><i id="fill"></i></div>
+<div id="work" hidden>
+  <p class="avb-name" id="fname"></p>
+  <div class="avb-box">
+    <h3>Volume</h3>
+    <div class="seg avb-mode" role="group" aria-label="How to change the volume">
+      <button type="button" data-mode="gain" aria-pressed="true">Boost or lower</button>
+      <button type="button" data-mode="lufs" aria-pressed="false">Match a loudness</button>
+      <button type="button" data-mode="peak" aria-pressed="false">Peak normalise</button>
+    </div>
+    <div id="mGain">
+      <label for="gain">Change the volume by (dB)</label>
+      <div class="avb-gain"><input type="range" id="gainR" min="-30" max="30" step="0.5" value="6" aria-label="Volume change slider" data-nomemo><input type="number" id="gain" min="-30" max="30" step="0.5" value="6" inputmode="decimal"></div>
+      <p class="avb-sub">+6 dB sounds about 1.5 times as loud, +10 dB about twice as loud. Negative numbers make it quieter.</p>
+    </div>
+    <div id="mLufs" hidden>
+      <div class="fields" style="margin-bottom:6px">
+        <div><label for="target">Target loudness</label><select id="target">
+          <option value="-14" selected>−14 LUFS · YouTube, Spotify, most streaming</option>
+          <option value="-16">−16 LUFS · podcasts, Apple Music</option>
+          <option value="-19">−19 LUFS · mono speech, audiobooks</option>
+          <option value="-23">−23 LUFS · TV and radio (EBU R128)</option>
+          <option value="-24">−24 LUFS · TV (ATSC A/85)</option>
+          <option value="-11">−11 LUFS · loud (music, ads)</option>
+          <option value="custom">Other…</option>
+        </select></div>
+        <div id="customBox" hidden><label for="custom">Your target (LUFS)</label><input type="number" id="custom" min="-40" max="-5" step="0.5" value="-18" inputmode="decimal"></div>
+      </div>
+      <p class="avb-sub">Loudness (LUFS) is how loud it sounds to people on average, measured the EBU R128 / ITU-R BS.1770 way. Use it to make several files equally loud.</p>
+    </div>
+    <div id="mPeak" hidden>
+      <div class="fields" style="margin-bottom:6px"><div><label for="peakT">Loudest peak at (dBFS)</label><input type="number" id="peakT" min="-30" max="0" step="0.1" value="-1" inputmode="decimal"></div></div>
+      <p class="avb-sub">Raises (or lowers) everything until the loudest moment reaches this level. It never distorts, but one loud bang can stop the rest getting louder.</p>
+    </div>
+    <label class="avb-check"><input type="checkbox" id="lim" checked> Prevent distortion (limiter)</label>
+    <div class="fields" id="limBox" style="margin-bottom:0"><div><label for="ceil">Highest allowed level</label><select id="ceil"><option value="-1" selected>−1 dBFS (safe, recommended)</option><option value="-0.3">−0.3 dBFS</option><option value="-2">−2 dBFS (extra safe for MP3)</option></select></div></div>
+  </div>
+  <div class="avb-box">
+    <h3>Equaliser</h3>
+    <div class="fields" style="margin-bottom:8px"><div><label for="preset">Preset</label><select id="preset">
+      <option value="flat">Flat (no change)</option>
+      <option value="voice">Voice clarity</option>
+      <option value="bass">Bass boost</option>
+      <option value="treble">Treble boost</option>
+      <option value="warm">Warm voice</option>
+      <option value="boom">Less boom (cut bass)</option>
+      <option value="music">Music (more punch and sparkle)</option>
+      <option value="small">Phone and laptop speakers</option>
+      <option value="soft">Softer (less harsh)</option>
+      <option value="custom" hidden>Custom</option>
+    </select></div></div>
+    <div id="bands"></div>
+    <button class="btn ghost" type="button" id="eqReset" style="margin-top:6px;min-height:38px;padding:6px 14px">Reset equaliser</button>
+  </div>
+  <div class="avb-box" id="result" hidden>
+    <h3>Before and after</h3>
+    <div class="avb-cmp">
+      <div><span>Loudness before</span><b id="sLb">–</b></div>
+      <div><span>Loudness after</span><b id="sLa">–</b></div>
+      <div><span>Peak before</span><b id="sPb">–</b></div>
+      <div><span>Peak after</span><b id="sPa">–</b></div>
+    </div>
+    <p class="avb-note" id="note"></p>
+    <div class="avb-ab-row" style="margin-top:12px">
+      <button class="btn" type="button" id="play">▶ Play</button>
+      <div class="seg" role="group" aria-label="Which version to hear">
+        <button type="button" data-ab="orig" aria-pressed="false">Before</button>
+        <button type="button" data-ab="new" aria-pressed="true">After</button>
+      </div>
+    </div>
+    <div class="avb-seek"><span id="tNow">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position" data-nomemo><span id="tAll">0:00</span></div>
+    <canvas class="avb-wave" id="wave" aria-label="Waveform: grey is the original, coloured is the new sound"></canvas>
+    <p class="avb-sub" style="margin-bottom:0">Switch between Before and After while it plays to compare. Changes above update the result straight away.</p>
+  </div>
+  <div id="saveBox" hidden>
+    <div class="fields">
+      <div><label for="fmt">Save as</label><select id="fmt"><option value="mp3">MP3 audio</option><option value="wav">WAV audio (best quality, big file)</option><option value="video" hidden>Video with the new sound</option></select></div>
+      <div id="kbpsBox"><label for="kbps">MP3 quality</label><select id="kbps"><option value="128">128 kbps (good)</option><option value="192" selected>192 kbps (very good)</option><option value="256">256 kbps (excellent)</option><option value="320">320 kbps (best)</option></select></div>
+    </div>
+    <div class="btns"><button class="btn" id="save">Make MP3</button><button class="btn ghost" type="button" id="stop" hidden>Cancel</button><a class="btn ghost" id="dl" hidden>Download</a></div>
+  </div>
+</div>
+<script src="../assets/vendor/lamejs/lamejs.min.js"></script>
+<script>
+// Video engine loader (ffmpeg.wasm, single-thread build, no special server headers needed).
+// The same copy is used by every video tool. Nothing is downloaded until a video is chosen.
+var FF = (function () {
+  var BASE = '../assets/vendor/ffmpeg/', WASM_BYTES = 32232419, MAX = 1024 * 1024 * 1024;
+  var wasmUrl = null, ff = null, loading = null, onLog = null, logTail = [];
+  function abs(p) { return new URL(BASE + p, location.href).href; }
+  function mb(n) { return Math.round(n / 1048576); }
+
+  function fetchWasm(say) {
+    if (wasmUrl) return Promise.resolve(wasmUrl);
+    return fetch(abs('ffmpeg-core.wasm')).then(function (res) {
+      if (!res.ok) throw new Error('The video engine could not be downloaded (error ' + res.status + '). Check your connection and try again.');
+      if (!res.body || !res.body.getReader) return res.blob();
+      var reader = res.body.getReader(), parts = [], got = 0;
+      function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) return new Blob(parts, { type: 'application/wasm' });
+          parts.push(r.value); got += r.value.length;
+          say('', 'Downloading the video engine… ' + Math.min(99, Math.round(got / WASM_BYTES * 100)) + '% (' + mb(got) + ' of ' + mb(WASM_BYTES) + ' MB). This happens only once.');
+          return pump();
+        });
+      }
+      return pump();
+    }, function () { throw new Error('The video engine could not be downloaded. Check your connection and try again.'); })
+      .then(function (blob) { wasmUrl = URL.createObjectURL(blob.type === 'application/wasm' ? blob : new Blob([blob], { type: 'application/wasm' })); return wasmUrl; });
+  }
+
+  // Resolve with a ready FFmpeg instance. say(cls, text) shows status to the person.
+  function get(say) {
+    if (ff) return Promise.resolve(ff);
+    if (loading) return loading;
+    if (typeof WebAssembly !== 'object' || typeof Worker !== 'function') return Promise.reject(new Error('This browser cannot run the video engine. Please use a recent Chrome, Edge, Firefox or Safari.'));
+    say('', 'Loading the video engine…');
+    loading = Promise.all([import(abs('index.js')), fetchWasm(say)]).then(function (r) {
+      say('', 'Starting the video engine…');
+      var f = new r[0].FFmpeg();
+      f.on('log', function (e) { var m = e.message; logTail.push(m); if (logTail.length > 60) logTail.shift(); if (onLog) onLog(m); });
+      return f.load({ coreURL: abs('ffmpeg-core.js'), wasmURL: wasmUrl }).then(function () { ff = f; return f; });
+    }).catch(function (e) {
+      if (e && /could not be downloaded|cannot run/.test(e.message)) throw e;
+      throw new Error('The video engine could not start in this browser. Please update your browser or try Chrome, Edge or Firefox.');
+    }).then(function (f) { loading = null; return f; }, function (e) { loading = null; throw e; });
+    return loading;
+  }
+
+  function secs(s) { var m = /(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(s); return m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : null; }
+
+  // Plain-language reason for a failed run, from the last log lines.
+  function reason(fallback) {
+    var t = logTail.join('\n');
+    if (/Invalid data found|moov atom not found|could not find codec parameters|EBML header parsing failed|Invalid argument.*input/i.test(t)) return 'This file could not be read as a video. It may be damaged, incomplete, or in a format the engine does not support.';
+    if (/Decoder .* not found|Unknown decoder|unsupported codec/i.test(t)) return 'The video inside this file uses a codec this tool cannot decode.';
+    if (/does not contain any stream|Output file .* does not contain|matches no streams/i.test(t)) return 'This file has no video track to work with.';
+    if (/out of memory|Cannot allocate memory|Aborted\(|OOM/i.test(t)) return 'Your browser ran out of memory. Try a shorter or smaller video, or a lower resolution.';
+    return fallback || 'Something went wrong while processing the video.';
+  }
+
+  var job = 0;
+  // Put the file into the engine's file system. WORKERFS reads it in pieces, so big files do not fill memory.
+  function mountIn(f, file, name) {
+    var dir = '/in' + (++job);
+    return f.createDir(dir).then(function () {
+      return f.mount('WORKERFS', { files: [new File([file], name)] }, dir).then(function () { return { path: dir + '/' + name, dir: dir, mounted: true }; }, function () {
+        return file.arrayBuffer().then(function (buf) { return f.writeFile(dir + '/' + name, new Uint8Array(buf)); }).then(function () { return { path: dir + '/' + name, dir: dir, mounted: false }; });
+      });
+    });
+  }
+  function unmountIn(f, inp) {
+    var p = inp.mounted ? f.unmount(inp.dir) : f.deleteFile(inp.path);
+    return p.catch(function () {}).then(function () { return f.deleteDir(inp.dir).catch(function () {}); });
+  }
+  function ext(file) { var m = /\.([a-z0-9]{1,5})$/i.exec(file.name); return m ? m[1].toLowerCase() : 'mp4'; }
+
+  // Check a file before doing anything with it. Returns an error message or ''.
+  function check(file) {
+    if (!file) return 'Please choose a video file.';
+    var okType = /^video\//.test(file.type) || /\.(mp4|m4v|mov|webm|mkv|avi|3gp|3g2|mpg|mpeg|ts|mts|m2ts|flv|wmv|ogv|qt)$/i.test(file.name);
+    if (!okType) return '"' + file.name + '" is not a video file. Please choose an MP4, MOV, WebM, MKV or AVI video.';
+    if (!file.size) return '"' + file.name + '" is empty.';
+    if (file.size > MAX) return 'This video is ' + fmtBytes(file.size) + '. Videos over 1 GB are too big to process inside a browser tab. Trim it first or use a desktop app.';
+    return '';
+  }
+
+  // Read duration, size, rotation and streams by asking ffmpeg to describe the file.
+  // audioOk: accept a file that only has sound (for the audio tools).
+  function probe(file, say, audioOk) {
+    return get(say).then(function (f) {
+      var lines = [];
+      onLog = function (m) { lines.push(m); };
+      return mountIn(f, file, 'input.' + ext(file)).then(function (inp) {
+        return f.exec(['-hide_banner', '-i', inp.path]).then(function () { return unmountIn(f, inp); });
+      }).then(function () {
+        onLog = null;
+        var t = lines.join('\n'), info = { duration: 0, width: 0, height: 0, rotate: 0, fps: 0, vcodec: '', audio: false, acodec: '' };
+        var d = /Duration:\s*(\d+:\d+:\d+(?:\.\d+)?)/.exec(t); if (d) info.duration = secs(d[1]);
+        var v = /Stream #\d+:\d+[^:]*: Video: ([a-z0-9_]+)[^\n]*?, (\d{2,5})x(\d{2,5})/.exec(t);
+        if (v) { info.vcodec = v[1]; info.width = +v[2]; info.height = +v[3]; }
+        var fr = /, ([\d.]+) fps/.exec(t) || /, ([\d.]+) tbr/.exec(t); if (fr) info.fps = +fr[1];
+        var r = /rotation of (-?[\d.]+) degrees/.exec(t); if (r) info.rotate = ((Math.round(-r[1] / 90) * 90) % 360 + 360) % 360;
+        if (info.rotate === 90 || info.rotate === 270) { var w = info.width; info.width = info.height; info.height = w; }
+        var a = /Stream #\d+:\d+[^:]*: Audio: ([a-z0-9_]+)/.exec(t); if (a) { info.audio = true; info.acodec = a[1]; }
+        if (!info.vcodec && !(audioOk && info.audio && info.duration > 0)) {
+          if (audioOk) throw new Error('"' + file.name + '" could not be read as an audio or video file. It may be damaged or in an unsupported format.');
+          if (/Invalid data|moov atom|EBML|could not find|No such file/i.test(t) || !d) throw new Error('"' + file.name + '" could not be read as a video. It may be damaged or in an unsupported format.');
+          throw new Error('"' + file.name + '" has no video track.');
+        }
+        if (!(info.duration > 0)) throw new Error('Could not read the length of this video. It may be damaged or still recording.');
+        return info;
+      }, function (e) { onLog = null; throw e; });
+    });
+  }
+
+  // Run ffmpeg. build(inPath) returns the argument list (with -y and no input already added
+  // by the caller); outName is the output file. total is the expected output length in seconds.
+  // file may also be an array of files: build then gets an array of paths. prep(f, paths), if given,
+  // runs before ffmpeg starts (for example to write a list file) and may return a promise.
+  function run(file, build, outName, total, onPct, say, prep) {
+    var many = Array.isArray(file), list = many ? file : [file];
+    return get(say).then(function (f) {
+      logTail = [];
+      onLog = function (m) {
+        var t = /time=\s*(-?\d+:\d+:\d+(?:\.\d+)?)/.exec(m);
+        if (t && total > 0) onPct(Math.max(0, Math.min(0.99, secs(t[1]) / total)));
+      };
+      var out = '/' + outName, inps = [];
+      return list.reduce(function (p, one) {
+        return p.then(function () { return mountIn(f, one, 'input.' + ext(one)).then(function (inp) { inps.push(inp); }); });
+      }, Promise.resolve()).then(function () {
+        var paths = inps.map(function (i) { return i.path; });
+        return Promise.resolve(prep ? prep(f, paths) : null).then(function () {
+          return f.exec(['-hide_banner', '-nostdin', '-y'].concat(build(many ? paths : paths[0]), [out]));
+        });
+      }).then(function (code) {
+        return Promise.all(inps.map(function (i) { return unmountIn(f, i); })).then(function () { return code; });
+      }).then(function (code) {
+        onLog = null;
+        if (code !== 0) { f.deleteFile(out).catch(function () {}); throw new Error(reason()); }
+        return f.readFile(out).then(function (data) {
+          f.deleteFile(out).catch(function () {});
+          if (!data || !data.length) throw new Error(reason('The result was empty. Try different settings.'));
+          onPct(1);
+          return data;
+        });
+      }, function (e) {
+        onLog = null;
+        if (e && e.message === 'called FFmpeg.terminate()') throw new Error('cancelled');
+        // the engine may be broken after a crash: start a fresh one next time
+        try { f.terminate(); } catch (x) {}
+        ff = null;
+        throw new Error(reason(e && /memory|abort/i.test(String(e.message || e)) ? 'Your browser ran out of memory. Try a shorter or smaller video, or a lower resolution.' : 'The video engine stopped unexpectedly. Try again, or try a smaller video.'));
+      });
+    });
+  }
+
+  function cancel() { if (ff) { try { ff.terminate(); } catch (e) {} ff = null; } onLog = null; }
+
+  return { get: get, check: check, probe: probe, run: run, cancel: cancel, secs: secs };
+})();
+
+(function () {
+  // ---------- MP3 and WAV encoding (the same code as the Voice Recorder tool) ----------
+  // A resumable job: each step() encodes about 1.5 seconds of sound, so it can run in a worker or in small slices.
+  function mp3Job(ch, rate, kbps) {
+    var enc = new lamejs.Mp3Encoder(ch.length, rate, kbps), n = ch[0].length, pos = 0, parts = [];
+    var L = new Int16Array(1152 * 64), R = ch.length > 1 ? new Int16Array(L.length) : null;
+    function toInt(src, dst, from, len) { for (var i = 0; i < len; i++) { var s = src[from + i]; s = s < -1 ? -1 : s > 1 ? 1 : s; dst[i] = s < 0 ? s * 32768 : s * 32767; } }
+    function keep(b) { if (b.length) parts.push(new Uint8Array(b.buffer, b.byteOffset, b.length).slice()); }
+    return {
+      step: function () {
+        var len = Math.min(L.length, n - pos);
+        if (len > 0) {
+          toInt(ch[0], L, pos, len); if (R) toInt(ch[1], R, pos, len);
+          keep(R ? enc.encodeBuffer(L.subarray(0, len), R.subarray(0, len)) : enc.encodeBuffer(L.subarray(0, len)));
+          pos += len;
+        }
+        if (pos >= n) { keep(enc.flush()); return true; }
+        return false;
+      },
+      progress: function () { return n ? pos / n : 1; },
+      parts: parts
+    };
+  }
+  function encodeMp3(ch, rate, kbps, onProgress) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      function finish(parts) { if (done) return; done = true; resolve(new Blob(parts, { type: 'audio/mpeg' })); }
+      function inPage() { // slower fallback when workers are not available: small slices keep the page responsive
+        if (!window.lamejs) return reject(new Error('The MP3 encoder could not load. Reload the page and try again.'));
+        var job; try { job = mp3Job(ch, rate, kbps); } catch (e) { return reject(e); }
+        (function tick() {
+          try { var t = Date.now(); while (Date.now() - t < 40) if (job.step()) return finish(job.parts); } catch (e) { return reject(e); }
+          onProgress(job.progress()); setTimeout(tick, 0);
+        })();
+      }
+      var w, url;
+      try {
+        var lib = new URL('../assets/vendor/lamejs/lamejs.min.js', location.href).href;
+        url = URL.createObjectURL(new Blob(['importScripts(' + JSON.stringify(lib) + ');var mp3Job=' + mp3Job.toString() +
+          ';onmessage=function(e){var d=e.data,j=mp3Job(d.ch,d.rate,d.kbps),t=0;while(!j.step()){var now=Date.now();if(now-t>150){t=now;postMessage({p:j.progress()});}}postMessage({parts:j.parts});close();};'], { type: 'text/javascript' }));
+        w = new Worker(url);
+      } catch (e) { w = null; }
+      if (!w) return inPage();
+      w.onmessage = function (e) { if (e.data.parts) { URL.revokeObjectURL(url); finish(e.data.parts); } else onProgress(e.data.p); };
+      w.onerror = function (e) { e.preventDefault(); w.terminate(); URL.revokeObjectURL(url); inPage(); };
+      var copy = ch.map(function (c) { return c.slice(); }); // own copies, handed over without a second copy
+      w.postMessage({ ch: copy, rate: rate, kbps: kbps }, copy.map(function (c) { return c.buffer; }));
+    });
+  }
+  function wavBlob(ch, rate) {
+    var c = ch.length, n = ch[0].length, dv = new DataView(new ArrayBuffer(44 + n * c * 2)), o = 44;
+    function str(at, s) { for (var i = 0; i < s.length; i++) dv.setUint8(at + i, s.charCodeAt(i)); }
+    str(0, 'RIFF'); dv.setUint32(4, 36 + n * c * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, c, true); dv.setUint32(24, rate, true);
+    dv.setUint32(28, rate * c * 2, true); dv.setUint16(32, c * 2, true); dv.setUint16(34, 16, true); str(36, 'data'); dv.setUint32(40, n * c * 2, true);
+    for (var i = 0; i < n; i++) for (var k = 0; k < c; k++) { var s = Math.max(-1, Math.min(1, ch[k][i])); dv.setInt16(o, s < 0 ? s * 32768 : s * 32767, true); o += 2; }
+    return new Blob([dv.buffer], { type: 'audio/wav' });
+  }
+  var RATE = 48000, MAX_SEC = 3600;
+  function say(cls, t) { $('msg').className = 'msg ' + (cls || ''); $('msg').textContent = t || ''; }
+  function bar(p) { $('bar').hidden = p == null; if (p != null) $('fill').style.width = Math.round(Math.min(1, p) * 100) + '%'; }
+  function clock(s) { s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
+  function isVideoFile(f) { return /^video\//.test(f.type) || /\.(mp4|m4v|mov|mkv|webm|avi|3gp|wmv|flv|ts|mts)$/i.test(f.name) && !/^audio\//.test(f.type); }
+  function nfmt(v, d) { try { return Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); } catch (e) { return Number(v).toFixed(d); } }
+  function sgn(v, d) { var s = nfmt(Math.abs(v), d); return (v > 0.0001 ? '+' : v < -0.0001 ? '−' : '') + s; }
+  function dbTxt(v, unit) { return isFinite(v) ? (v < 0 ? '−' : '') + nfmt(Math.abs(v), 1) + ' ' + unit : 'silent'; }
+  function yieldNow() { return new Promise(function (r) { setTimeout(r, 0); }); }
+
+  // ---------- loudness (ITU-R BS.1770-4 / EBU R128 integrated loudness, sample peak) ----------
+  // K-weighting filter coefficients for 48 kHz from BS.1770. Sound is always decoded at 48 kHz.
+  var KS = [1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585];
+  var KH = [1, -2, 1, -1.99004745483398, 0.99007225036621];
+  async function measure(chs, len, onPct) {
+    var SEG = 4800, nseg = Math.floor(len / SEG), segE = new Float64Array(nseg), peak = 0;
+    for (var c = 0; c < chs.length; c++) {
+      var x = chs[c], s1 = 0, s2 = 0, s3 = 0, s4 = 0, h1 = 0, h2 = 0, h3 = 0, h4 = 0, acc = 0, seg = 0, cnt = 0;
+      for (var i = 0; i < len; i++) {
+        var v = x[i], a = v < 0 ? -v : v; if (a > peak) peak = a;
+        var y = KS[0] * v + KS[1] * s1 + KS[2] * s2 - KS[3] * s3 - KS[4] * s4; s2 = s1; s1 = v; s4 = s3; s3 = y;
+        var z = y - 2 * h1 + h2 - KH[3] * h3 - KH[4] * h4; h2 = h1; h1 = y; h4 = h3; h3 = z;
+        acc += z * z;
+        if (++cnt === SEG) { if (seg < nseg) segE[seg] += acc; seg++; acc = 0; cnt = 0; }
+        if ((i & 1048575) === 1048575) { if (onPct) onPct((c + i / len) / chs.length); await yieldNow(); }
+      }
+    }
+    // 400 ms blocks with 75 % overlap = 4 segments of 100 ms
+    var blocks = [];
+    for (var b = 0; b + 4 <= nseg; b++) blocks.push((segE[b] + segE[b + 1] + segE[b + 2] + segE[b + 3]) / (SEG * 4));
+    if (!blocks.length && len > 0) { // shorter than 400 ms: measure the whole thing as one block
+      var tot = 0; for (b = 0; b < nseg; b++) tot += segE[b]; if (nseg) blocks.push(tot / (nseg * SEG));
+    }
+    function L(p) { return -0.691 + 10 * Math.log10(p); }
+    var abs = blocks.filter(function (p) { return p > 0 && L(p) > -70; }), lufs = -Infinity;
+    if (abs.length) {
+      var m = abs.reduce(function (s, p) { return s + p; }, 0) / abs.length, rel = L(m) - 10;
+      var gated = abs.filter(function (p) { return L(p) > rel; });
+      if (gated.length) lufs = L(gated.reduce(function (s, p) { return s + p; }, 0) / gated.length);
+    }
+    return { lufs: lufs, peak: peak > 0 ? 20 * Math.log10(peak) : -Infinity };
+  }
+
+  // ---------- equaliser (RBJ biquads, the same maths a mixing desk uses) ----------
+  var BANDS = [
+    { f: 60, type: 'low', name: 'Bass', hz: '60 Hz' },
+    { f: 250, type: 'peak', name: 'Low mids', hz: '250 Hz' },
+    { f: 1000, type: 'peak', name: 'Mids', hz: '1 kHz' },
+    { f: 4000, type: 'peak', name: 'Presence', hz: '4 kHz' },
+    { f: 12000, type: 'high', name: 'Treble', hz: '12 kHz' }
+  ];
+  var PRESETS = {
+    flat: [0, 0, 0, 0, 0], voice: [-6, -2, 1, 4, 2], bass: [7, 3, 0, 0, 0], treble: [0, 0, 0, 3, 6], warm: [2, 2, 0, 1, -2],
+    boom: [-8, -3, 0, 0, 0], music: [4, 0, -2, 2, 4], small: [-5, 0, 2, 3, 1], soft: [0, 0, 0, -4, -3]
+  };
+  function biquad(b, g) {
+    var A = Math.pow(10, g / 40), w = 2 * Math.PI * b.f / RATE, cs = Math.cos(w), sn = Math.sin(w), r;
+    if (b.type === 'peak') {
+      var al = sn / (2 * 1.0);
+      r = [1 + al * A, -2 * cs, 1 - al * A, 1 + al / A, -2 * cs, 1 - al / A];
+    } else {
+      var al2 = sn / 2 * Math.SQRT2, sq = 2 * Math.sqrt(A) * al2;
+      r = b.type === 'low'
+        ? [A * ((A + 1) - (A - 1) * cs + sq), 2 * A * ((A - 1) - (A + 1) * cs), A * ((A + 1) - (A - 1) * cs - sq), (A + 1) + (A - 1) * cs + sq, -2 * ((A - 1) + (A + 1) * cs), (A + 1) + (A - 1) * cs - sq]
+        : [A * ((A + 1) + (A - 1) * cs + sq), -2 * A * ((A - 1) + (A + 1) * cs), A * ((A + 1) + (A - 1) * cs - sq), (A + 1) - (A - 1) * cs + sq, 2 * ((A - 1) - (A + 1) * cs), (A + 1) - (A - 1) * cs - sq];
+    }
+    return [r[0] / r[3], r[1] / r[3], r[2] / r[3], r[4] / r[3], r[5] / r[3]];
+  }
+  function eqGains() { return BANDS.map(function (b, i) { return +$('eq' + i).value; }); }
+  async function applyEq(src, dst, len, gains, onPct) {
+    var fs = []; gains.forEach(function (g, i) { if (g) fs.push(biquad(BANDS[i], g)); });
+    for (var c = 0; c < src.length; c++) {
+      var x = src[c], o = dst[c]; o.set(x.subarray(0, len));
+      for (var k = 0; k < fs.length; k++) {
+        var q = fs[k], b0 = q[0], b1 = q[1], b2 = q[2], a1 = q[3], a2 = q[4], x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        for (var i = 0; i < len; i++) {
+          var v = o[i], y = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+          x2 = x1; x1 = v; y2 = y1; y1 = y; o[i] = y;
+          if ((i & 2097151) === 2097151) { if (onPct) onPct((c + (k + i / len) / fs.length) / src.length); await yieldNow(); }
+        }
+      }
+    }
+  }
+
+  // ---------- gain + look-ahead limiter ----------
+  // The gain curve is worked out per block of 32 samples and is never higher than the level that keeps
+  // every sample at or below the ceiling, so the result can not clip. 5 ms look-ahead, 120 ms release.
+  async function gainLimit(src, dst, len, gainDb, ceilDb, limit) {
+    var G = Math.pow(10, gainDb / 20), B = 32, nb = Math.ceil(len / B), C = Math.pow(10, ceilDb / 20), i, k, c;
+    if (!limit) {
+      for (c = 0; c < src.length; c++) { var s = src[c], d = dst[c]; for (i = 0; i < len; i++) { var v = s[i] * G; d[i] = v > 1 ? 1 : v < -1 ? -1 : v; } }
+      return { maxRed: 0, share: 0, clipped: true };
+    }
+    var req = new Float32Array(nb);
+    for (k = 0; k < nb; k++) {
+      var m = 0, e = Math.min(len, (k + 1) * B);
+      for (c = 0; c < src.length; c++) { var x = src[c]; for (i = k * B; i < e; i++) { var a = x[i] < 0 ? -x[i] : x[i]; if (a > m) m = a; } }
+      m *= G; req[k] = m > C ? C / m : 1;
+      if ((k & 65535) === 65535) await yieldNow();
+    }
+    var LA = 8, node = new Float32Array(nb + 1), mn = new Float32Array(nb + 1), g = new Float32Array(nb + 1);
+    for (k = 0; k <= nb; k++) node[k] = Math.min(k > 0 ? req[k - 1] : 1, k < nb ? req[k] : 1);
+    // look-ahead minimum, then a moving average over the same span: the gain starts falling before a peak
+    var dq = [], head = 0;
+    for (k = nb; k >= 0; k--) {
+      while (dq.length > head && node[dq[dq.length - 1]] >= node[k]) dq.pop();
+      dq.push(k); while (dq[head] > k + LA) head++;
+      mn[k] = node[dq[head]];
+      if (dq.length > 4096 && head > 2048) { dq = dq.slice(head); head = 0; }
+    }
+    var sum = 0, rel = 1 - Math.exp(-B / (0.12 * RATE)), prev = 1, maxRed = 1, cntRed = 0;
+    for (k = 0; k <= nb; k++) {
+      sum += mn[k]; if (k > LA) sum -= mn[k - LA - 1];
+      var avg = sum / Math.min(k + 1, LA + 1); if (k < LA) avg = Math.min(avg, node[k]);
+      var v2 = avg < prev ? avg : prev + (avg - prev) * rel;
+      if (v2 > avg) v2 = avg;
+      g[k] = v2; prev = v2; if (v2 < maxRed) maxRed = v2; if (v2 < 0.99) cntRed++;
+    }
+    for (c = 0; c < src.length; c++) {
+      var s2 = src[c], d2 = dst[c];
+      for (k = 0; k < nb; k++) {
+        var g0 = g[k] * G, dg = (g[k + 1] - g[k]) * G / B, e2 = Math.min(len, (k + 1) * B);
+        for (i = k * B; i < e2; i++) { var y = s2[i] * g0; d2[i] = y > C ? C : y < -C ? -C : y; g0 += dg; }
+        if ((k & 65535) === 65535) await yieldNow();
+      }
+    }
+    return { maxRed: -20 * Math.log10(maxRed), share: cntRed / (nb + 1) };
+  }
+
+  // ---------- state ----------
+  var file = null, isVideo = false, dry = null, eqd = null, out = null, len = 0, nch = 1, before = null, after = null, info = null;
+  var busy = false, job = 0, renderNo = 0, mode = 'gain', dirty = false;
+
+  function decodeWith(data) {
+    var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC) return Promise.reject(new Error('old'));
+    return new Promise(function (res, rej) { var p = new OAC(1, 1, RATE).decodeAudioData(data, res, rej); if (p && p.catch) p.catch(rej); });
+  }
+  function decodeViaEngine(f) {
+    say('', 'Your browser cannot read this sound format directly, so the video engine is converting it first…');
+    return FF.run(f, function (inp) { return ['-i', inp, '-vn', '-ac', '2', '-ar', String(RATE), '-c:a', 'pcm_s16le', '-f', 'wav']; }, 'sound.wav', 0, function () {}, say)
+      .then(function (bytes) { return decodeWith(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)); });
+  }
+  function reset() {
+    stopPlay(); dry = eqd = out = null; origBuf = outBuf = null; len = 0; offset = 0; before = after = null;
+    $('work').hidden = true; $('result').hidden = true; $('saveBox').hidden = true; $('dl').hidden = true;
+  }
+
+  // ---------- controls ----------
+  (function buildBands() {
+    $('bands').innerHTML = BANDS.map(function (b, i) {
+      return '<div class="avb-row"><label for="eq' + i + '">' + b.name + ' <span style="font-weight:400;color:var(--muted)">' + b.hz + '</span></label>' +
+        '<input type="range" id="eq' + i + '" min="-12" max="12" step="1" value="0"><output id="eqv' + i + '" for="eq' + i + '">0 dB</output></div>';
+    }).join('');
+  })();
+  function showBands() { BANDS.forEach(function (b, i) { $('eqv' + i).textContent = sgn(+$('eq' + i).value, 0) + ' dB'; }); }
+  function setPreset(name) {
+    var p = PRESETS[name]; if (!p) return;
+    p.forEach(function (g, i) { $('eq' + i).value = g; }); showBands();
+  }
+  $('preset').addEventListener('change', function () { setPreset($('preset').value); schedule(); });
+  BANDS.forEach(function (b, i) {
+    $('eq' + i).addEventListener('input', function () {
+      showBands();
+      var g = eqGains(), match = Object.keys(PRESETS).filter(function (k) { return PRESETS[k].join() === g.join(); })[0];
+      $('preset').value = match || 'custom'; schedule();
+    });
+  });
+  $('eqReset').addEventListener('click', function () { $('preset').value = 'flat'; setPreset('flat'); schedule(); });
+  function setMode(m) {
+    mode = m;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mode]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === m)); });
+    $('mGain').hidden = m !== 'gain'; $('mLufs').hidden = m !== 'lufs'; $('mPeak').hidden = m !== 'peak';
+    try { localStorage.setItem('gtn-audio-volume-booster', JSON.stringify({ mode: m })); } catch (e) {}
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mode]'), function (b) { b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); schedule(); }); });
+  function clampGain(v) { v = parseFloat(String(v).replace(',', '.').replace('−', '-')); return isFinite(v) ? Math.max(-30, Math.min(30, v)) : null; }
+  $('gainR').addEventListener('input', function () { $('gain').value = $('gainR').value; schedule(); });
+  $('gain').addEventListener('input', function () { var v = clampGain($('gain').value); if (v != null) { $('gainR').value = v; schedule(); } });
+  $('gain').addEventListener('change', function () { var v = clampGain($('gain').value); if (v == null) v = 0; $('gain').value = v; $('gainR').value = v; schedule(); });
+  $('target').addEventListener('change', function () { $('customBox').hidden = $('target').value !== 'custom'; schedule(); });
+  ['custom', 'peakT'].forEach(function (id) { $(id).addEventListener('input', schedule); $(id).addEventListener('change', schedule); });
+  $('lim').addEventListener('change', function () { $('limBox').hidden = !$('lim').checked; schedule(); });
+  $('ceil').addEventListener('change', schedule);
+  try { var saved = JSON.parse(localStorage.getItem('gtn-audio-volume-booster')); if (saved && /^(gain|lufs|peak)$/.test(saved.mode)) setMode(saved.mode); } catch (e) {}
+  $('customBox').hidden = $('target').value !== 'custom'; $('limBox').hidden = !$('lim').checked;
+  if ($('preset').value === 'custom') $('preset').value = 'flat';
+  setPreset($('preset').value); $('gainR').value = clampGain($('gain').value) || 0;
+
+  function targetLufs() {
+    var v = $('target').value === 'custom' ? parseFloat(String($('custom').value).replace(',', '.').replace('−', '-')) : +$('target').value;
+    return isFinite(v) ? Math.max(-40, Math.min(-5, v)) : -14;
+  }
+
+  // ---------- file ----------
+  setupDrop('drop', 'file', function (f) {
+    $('file').value = '';
+    if (busy) { toast('Please wait until the current file is finished.'); return; }
+    var mine = ++job; reset(); file = f;
+    var okType = /^(audio|video)\//.test(f.type) || /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm|mp4|m4v|mov|mkv|3gp|avi|amr|wma|wmv|flv|ts|mts)$/i.test(f.name);
+    if (!okType) { file = null; say('bad', '"' + f.name + '" is not an audio or video file. Choose a song or recording such as MP3, WAV or M4A, or a video such as MP4.'); return; }
+    if (!f.size) { file = null; say('bad', '"' + f.name + '" is empty.'); return; }
+    if (f.size > 1024 * 1048576) { file = null; say('bad', 'This file is ' + fmtBytes(f.size) + '. Files over 1 GB are too big for a browser. Trim it first.'); return; }
+    isVideo = isVideoFile(f);
+    busy = true; say('', 'Reading "' + f.name + '"…');
+    f.arrayBuffer().then(function (data) {
+      return decodeWith(data).catch(function (e) {
+        if (e && e.message === 'old') throw e;
+        if (!isVideo && !/\.(wma|amr|ac3|ec3|dts|mka|caf|aiff?)$/i.test(f.name)) throw new Error('decode');
+        return decodeViaEngine(f).catch(function () { throw new Error('decode'); });
+      });
+    }).then(function (b) {
+      if (mine !== job) return;
+      if (!b || !b.length || b.duration < 0.05) throw new Error('nosound');
+      if (b.duration > MAX_SEC) throw new Error('long');
+      len = b.length; nch = Math.min(2, b.numberOfChannels);
+      dry = []; for (var k = 0; k < nch; k++) dry.push(b.getChannelData(k));
+      eqd = dry.map(function () { return new Float32Array(len); });
+      out = dry.map(function () { return new Float32Array(len); });
+      info = f.name + ' · ' + fmtBytes(f.size) + ' · ' + clock(b.duration) + (isVideo ? ' · video' : '') + (nch === 2 ? ' · stereo' : ' · mono');
+      $('fname').textContent = info;
+      say('', 'Measuring the loudness…');
+      return measure(dry, len, function (p) { bar(p); }).then(function (m) {
+        if (mine !== job) return;
+        before = m; busy = false; bar(null);
+        $('work').hidden = false; $('saveBox').hidden = false; setupOutputs();
+        return render();
+      });
+    }).catch(function (e) {
+      if (mine !== job) return;
+      busy = false; file = null; dry = null; bar(null);
+      var m = e && e.message;
+      if (m === 'old') return say('bad', 'This browser is too old for this tool. Please use a current Chrome, Edge, Firefox or Safari.');
+      if (m === 'long') return say('bad', 'This file is longer than 1 hour. Please cut it into shorter parts first, for example with the Audio Cutter tool.');
+      if (m === 'nosound') return say('bad', '"' + f.name + '" has no sound.');
+      if (e instanceof RangeError || (e && e.name === 'NotReadableError')) return say('bad', 'Your device ran out of memory reading this file. Try a shorter file.');
+      say('bad', 'Could not read the sound in "' + f.name + '". The file may be damaged, have no sound track, or use a format this browser cannot open. Try converting it to MP3 or WAV first.');
+    });
+  });
+
+  // ---------- processing ----------
+  var schedT = 0;
+  function schedule() { if (!dry) return; clearTimeout(schedT); schedT = setTimeout(render, 120); }
+  async function render() {
+    if (!dry) return;
+    var my = ++renderNo, g = eqGains(), flat = g.every(function (x) { return !x; }), lim = $('lim').checked, ceil = +$('ceil').value;
+    var big = len * nch > 48000 * 60 * 2;
+    if (big) say('', 'Updating…');
+    try {
+      if (flat) { for (var c = 0; c < nch; c++) eqd[c].set(dry[c]); } else await applyEq(dry, eqd, len, g);
+      if (my !== renderNo) return;
+      var src = flat ? dry : eqd, gain = 0, why = '', capped = false, m0 = null;
+      if (mode === 'gain') gain = clampGain($('gain').value) || 0;
+      else {
+        m0 = flat ? before : await measure(src, len);
+        if (my !== renderNo) return;
+        if (!isFinite(m0.peak) || (mode === 'lufs' && !isFinite(m0.lufs))) { gain = 0; why = 'This file is silent or too quiet to measure, so the volume was not changed.'; }
+        else if (mode === 'lufs') gain = targetLufs() - m0.lufs;
+        else { var pt = parseFloat(String($('peakT').value).replace(',', '.').replace('−', '-')); if (!isFinite(pt)) pt = -1; pt = Math.max(-30, Math.min(0, pt)); gain = pt - m0.peak; }
+        if (gain > 40) { gain = 40; capped = true; }
+      }
+      var r = await gainLimit(src, out, len, gain, ceil, lim), m1 = await measure(out, len);
+      // the limiter takes away a little loudness: correct the gain once or twice to land on the target
+      for (var it = 0; mode === 'lufs' && lim && !capped && !why && it < 3 && isFinite(m1.lufs) && Math.abs(targetLufs() - m1.lufs) > 0.1; it++) {
+        var add = targetLufs() - m1.lufs; if (gain + add > 40) break;
+        gain += add; r = await gainLimit(src, out, len, gain, ceil, lim); m1 = await measure(out, len);
+        if (my !== renderNo) return;
+      }
+      if (my !== renderNo) return;
+      after = m1; showResult(gain, r, why, capped, lim);
+    } catch (e) {
+      if (my !== renderNo) return;
+      say('bad', e instanceof RangeError ? 'Your device ran out of memory. Try a shorter file.' : 'Something went wrong while changing the sound. Reload the page and try again.');
+    }
+  }
+  function showResult(gain, r, why, capped, lim) {
+    $('result').hidden = false;
+    $('sLb').textContent = dbTxt(before.lufs, 'LUFS'); $('sLa').textContent = dbTxt(after.lufs, 'LUFS');
+    $('sPb').textContent = dbTxt(before.peak, 'dBFS'); $('sPa').textContent = dbTxt(after.peak, 'dBFS');
+    var lines = [], warn = false;
+    lines.push('Volume change: ' + sgn(gain, 1) + ' dB.');
+    if (why) lines.push(why);
+    if (capped) lines.push('The file is very quiet, so the boost was capped at +40 dB.');
+    if (lim && r.maxRed > 0.05) {
+      lines.push('The limiter held back the loudest peaks by up to ' + nfmt(r.maxRed, 1) + ' dB (' + (r.share < 0.01 && r.share > 0 ? 'under 1' : nfmt(r.share * 100, 0)) + '% of the time).');
+      if (r.maxRed > 9 || r.share > 0.3) { warn = true; lines.push('That is a lot: it may sound squashed. Try a smaller boost.'); }
+    }
+    if (!lim && gain > 0 && isFinite(before.peak) && before.peak + gain > 0) { warn = true; lines.push('The limiter is off, so the loudest parts are cut off and will crackle. Turn on “Prevent distortion”.'); }
+    if (mode === 'lufs' && isFinite(after.lufs) && Math.abs(after.lufs - targetLufs()) > 0.5 && !why) lines.push('It could not reach the target exactly without distortion.');
+    $('note').textContent = lines.join(' '); $('note').className = 'avb-note' + (warn ? ' warn' : '');
+    outBuf = null; if (playing) startAt(position());
+    drawWave();
+    if (!$('dl').hidden) { $('dl').hidden = true; }
+    say('ok', 'Ready. Press Play to hear it, switch Before and After to compare, then save it.');
+  }
+
+  // ---------- before / after player ----------
+  var actx = null, origBuf = null, outBuf = null, srcNode = null, playing = false, startedAt = 0, offset = 0, which = 'new', raf = 0;
+  function copyInto(buf, data, ch) { if (buf.copyToChannel) buf.copyToChannel(data, ch); else buf.getChannelData(ch).set(data); }
+  function makeBuf(chs) { var b = actx.createBuffer(chs.length, len, RATE); chs.forEach(function (c, k) { copyInto(b, c, k); }); return b; }
+  function ensureAudio() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    if (!actx) actx = new AC();
+    if (!origBuf) origBuf = makeBuf(dry);
+    if (!outBuf) outBuf = makeBuf(out);
+    return true;
+  }
+  function position() { return playing ? Math.min(len / RATE, offset + actx.currentTime - startedAt) : offset; }
+  function startAt(t) {
+    if (!ensureAudio()) return;
+    if (srcNode) { srcNode.onended = null; try { srcNode.stop(); } catch (e) {} srcNode = null; }
+    if (t >= len / RATE - 0.05) t = 0;
+    srcNode = actx.createBufferSource(); srcNode.buffer = which === 'orig' ? origBuf : outBuf; srcNode.connect(actx.destination);
+    srcNode.onended = function () { if (playing && position() >= len / RATE - 0.1) { stopPlay(); offset = 0; showPos(); } };
+    offset = t; startedAt = actx.currentTime; srcNode.start(0, t); playing = true;
+    $('play').textContent = '❚❚ Pause';
+    cancelAnimationFrame(raf); (function loop() { showPos(); if (playing) raf = requestAnimationFrame(loop); })();
+  }
+  function stopPlay() {
+    if (playing && actx) offset = position();
+    playing = false; cancelAnimationFrame(raf);
+    if (srcNode) { srcNode.onended = null; try { srcNode.stop(); } catch (e) {} srcNode = null; }
+    $('play').textContent = '▶ Play';
+  }
+  function showPos() {
+    var d = len / RATE || 1, p = position();
+    $('tNow').textContent = clock(p); $('tAll').textContent = clock(d);
+    if (!seeking) $('seek').value = Math.round(p / d * 1000);
+  }
+  var seeking = false;
+  $('play').addEventListener('click', function () {
+    if (!out) return;
+    if (playing) return stopPlay();
+    if (!ensureAudio()) return say('bad', 'This browser cannot play the preview. You can still save the file.');
+    if (actx.resume) actx.resume();
+    startAt(offset);
+  });
+  $('seek').addEventListener('input', function () { seeking = true; offset = +$('seek').value / 1000 * len / RATE; $('tNow').textContent = clock(offset); });
+  $('seek').addEventListener('change', function () { seeking = false; var t = +$('seek').value / 1000 * len / RATE; if (playing) startAt(t); else { offset = t; showPos(); } });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ab]'), function (b) {
+    b.addEventListener('click', function () {
+      which = b.getAttribute('data-ab');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-ab]'), function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      if (playing) startAt(position());
+    });
+  });
+  function drawWave() {
+    var cv = $('wave'), w = Math.max(200, cv.clientWidth || 600), h = 70, dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+    var css = getComputedStyle(document.documentElement), acc = (css.getPropertyValue('--accent') || '#2563eb').trim() || '#2563eb';
+    function lane(data, color) {
+      var step = len / w; x.fillStyle = color;
+      for (var px = 0; px < w; px++) {
+        var a = Math.floor(px * step), b = Math.min(len, Math.floor((px + 1) * step)), m = 0;
+        for (var i = a; i < b; i += 8) { var s = data[i]; if (s < 0) s = -s; if (s > m) m = s; }
+        var hh = Math.max(1, Math.min(1, m) * (h / 2 - 2)); x.fillRect(px, h / 2 - hh, 1, hh * 2);
+      }
+    }
+    lane(out[0], acc); lane(dry[0], 'rgba(140,140,150,.55)');
+  }
+
+  // ---------- saving ----------
+  var outUrl = null;
+  function setupOutputs() {
+    var vOpt = $('fmt').querySelector('option[value=video]');
+    vOpt.hidden = !isVideo; vOpt.disabled = !isVideo;
+    if (isVideo) $('fmt').value = 'video'; else if ($('fmt').value === 'video') $('fmt').value = 'mp3';
+    fmtChanged();
+  }
+  function fmtChanged() {
+    var f = $('fmt').value; $('kbpsBox').hidden = f !== 'mp3'; $('dl').hidden = true;
+    $('save').textContent = f === 'mp3' ? 'Make MP3' : f === 'wav' ? 'Make WAV' : 'Make video';
+  }
+  $('fmt').addEventListener('change', fmtChanged); $('kbps').addEventListener('change', function () { $('dl').hidden = true; });
+
+  function videoOut(wavFile) {
+    var ext = ((/\.([a-z0-9]{1,5})$/i.exec(file.name) || [])[1] || 'mp4').toLowerCase();
+    var webm = ext === 'webm', mp4ish = /^(mp4|m4v|mov|3gp)$/.test(ext);
+    var outExt = webm ? 'webm' : mp4ish ? (ext === 'mov' ? 'mov' : 'mp4') : 'mkv';
+    return FF.run([file, wavFile], function (p) {
+      return ['-i', p[0], '-i', p[1], '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy'].concat(webm ? ['-c:a', 'libvorbis', '-q:a', '6'] : ['-c:a', 'aac', '-b:a', '192k'], ['-shortest']);
+    }, 'louder.' + outExt, len / RATE, function (p) { bar(p); say('', 'Putting the new sound into the video… ' + Math.round(p * 100) + '%'); }, say).then(function (data) {
+      return { blob: new Blob([data], { type: webm ? 'video/webm' : outExt === 'mkv' ? 'video/x-matroska' : outExt === 'mov' ? 'video/quicktime' : 'video/mp4' }), ext: outExt };
+    });
+  }
+  $('save').addEventListener('click', async function () {
+    if (!out || busy) return;
+    clearTimeout(schedT); await render();
+    var f = $('fmt').value, base = (file.name.replace(/\.[^.]+$/, '') || 'audio') + '-volume';
+    busy = true; stopPlay(); $('save').disabled = true; $('dl').hidden = true; bar(0);
+    var p;
+    if (f === 'mp3') {
+      say('', 'Making the MP3…');
+      p = encodeMp3(out, RATE, +$('kbps').value, function (x) { bar(x); }).then(function (b) { return { blob: b, ext: 'mp3' }; });
+    } else if (f === 'wav') {
+      say('', 'Making the WAV…');
+      p = new Promise(function (r) { setTimeout(function () { r({ blob: wavBlob(out, RATE), ext: 'wav' }); }, 30); });
+    } else {
+      say('', 'Getting the video engine ready…'); $('stop').hidden = false;
+      p = videoOut(new File([wavBlob(out, RATE)], 'sound.wav', { type: 'audio/wav' }));
+    }
+    p.then(function (r) {
+      if (outUrl) URL.revokeObjectURL(outUrl);
+      outUrl = URL.createObjectURL(r.blob);
+      var a = $('dl'); a.href = outUrl; a.download = base + '.' + r.ext; a.textContent = 'Download ' + r.ext.toUpperCase() + ' (' + fmtBytes(r.blob.size) + ')'; a.hidden = false;
+      say('ok', 'Your ' + (f === 'video' ? 'video' : 'audio') + ' is ready: ' + a.download);
+    }).catch(function (e) {
+      if (e && e.message === 'cancelled') return say('', 'Cancelled.');
+      say('bad', e instanceof RangeError ? 'Your device ran out of memory. Try WAV or a shorter file.' : (e && e.message) || 'Saving failed. Try WAV or a shorter file.');
+    }).then(function () { busy = false; bar(null); $('save').disabled = false; $('stop').hidden = true; });
+  });
+  $('stop').addEventListener('click', function () { FF.cancel(); });
+  window.addEventListener('resize', function () { if (out && !$('result').hidden) drawWave(); });
+})();
+</script>

@@ -170,10 +170,15 @@
   $('frPrev').addEventListener('click', function () { go(-1); });
   $('frOne').addEventListener('click', function () {
     if (!last || cur < 0) { go(1); if (!last || !last.total) return; say('', 'This match is selected. Press Replace this one again to replace it.'); return; }
-    var t = $('frText'), i = last.pos[cur * 2], len = last.pos[cur * 2 + 1], p = build(), piece = t.value.substr(i, len), rep = repValue();
-    if ($('frRe').checked) { try { var re = new RegExp(p.pat, p.flags.replace('g', '')); rep = piece.replace(re, rep); } catch (e) { return; } }
-    undo = t.value; $('frUndo').disabled = false;
-    t.value = t.value.slice(0, i) + rep + t.value.slice(i + len);
+    var t = $('frText'), i = last.pos[cur * 2], len = last.pos[cur * 2 + 1], p = build(), rep = repValue(), full = t.value, next;
+    if ($('frRe').checked) {
+      // run the expression on the whole text, anchored at this match (sticky), so lookbehind/lookahead, ^ and $ see the
+      // surrounding text and $1, $& expand correctly; only this one match is replaced
+      try { var re = new RegExp(p.pat, p.flags.replace('g', '') + 'y'); re.lastIndex = i; if (!re.test(full)) { cur = -1; run(false); return; } re.lastIndex = i; next = full.replace(re, rep); } catch (e) { return; }
+      rep = next.slice(i, next.length - (full.length - i - len));
+    } else next = full.slice(0, i) + rep + full.slice(i + len);
+    undo = full; $('frUndo').disabled = false;
+    t.value = next;
     t.focus(); t.setSelectionRange(i, i + rep.length);
     cur = -1; afterOne = i + rep.length; say('ok', 'Replaced 1 match.'); run(false);
   });

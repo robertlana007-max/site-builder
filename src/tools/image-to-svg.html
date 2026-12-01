@@ -1,0 +1,202 @@
+<style>
+.i2s-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--field); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; }
+.i2s-modes button { font: 700 14.5px/1.2 inherit; font-family: inherit; min-height: 42px; border: 0; border-radius: 9px; background: none; color: var(--muted); cursor: pointer; padding: 6px; }
+.i2s-modes button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.i2s-rng { display: flex; align-items: center; gap: 10px; }
+.i2s-rng input { flex: 1; min-width: 0; }
+.i2s-rng output { min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.i2s-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.i2s-cmp[hidden] { display: none; }
+.i2s-cmp figure { margin: 0; min-width: 0; }
+.i2s-cmp figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
+.i2s-box { background: repeating-conic-gradient(var(--line) 0 25%, var(--bg) 0 50%) 0 0 / 18px 18px; border: 1px solid var(--line); border-radius: 12px; padding: 6px; display: flex; align-items: center; justify-content: center; min-height: 120px; overflow: hidden; }
+.i2s-box img { max-width: 100%; max-height: 52vh; display: block; }
+.i2s-box.zoom { overflow: auto; height: 52vh; justify-content: flex-start; align-items: flex-start; }
+.i2s-box.zoom img { max-width: none; max-height: none; width: 300%; }
+.i2s-pal { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.i2s-pal i { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--line); display: inline-block; }
+@media (max-width: 560px) { .i2s-cmp { grid-template-columns: 1fr; } }
+</style>
+<div class="drop" id="drop" tabindex="0" role="button"><b>Click or drop an image here, or paste one with Ctrl+V</b>PNG, JPG, WebP, GIF or BMP. Logos, icons, drawings and clip art trace best. Nothing is uploaded.</div>
+<input type="file" id="file" accept="image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp" hidden data-nomemo>
+<div class="i2s-modes" role="group" aria-label="Tracing style">
+  <button type="button" id="mColor" aria-pressed="true">Colour shapes</button>
+  <button type="button" id="mBw" aria-pressed="false">Black &amp; white line art</button>
+</div>
+<input type="hidden" id="mode" value="color">
+<div class="fields">
+  <div id="colsW"><label for="colors">Number of colours</label><div class="i2s-rng"><input type="range" id="colors" min="2" max="48" value="8"><output id="colorsv">8</output></div></div>
+  <div id="thrW" hidden><label for="thr">Darkness cut-off (more = bolder lines)</label><div class="i2s-rng"><input type="range" id="thr" min="5" max="95" value="50"><output id="thrv">50</output></div></div>
+  <div><label for="detail">Detail</label><div class="i2s-rng"><input type="range" id="detail" min="1" max="10" value="6"><output id="detailv">6</output></div></div>
+  <div><label for="smooth">Smoothing</label><div class="i2s-rng"><input type="range" id="smooth" min="0" max="5" value="2"><output id="smoothv">2</output></div></div>
+  <div><label for="speck">Remove specks smaller than (pixels)</label><div class="i2s-rng"><input type="range" id="speck" min="0" max="64" value="8"><output id="speckv">8</output></div></div>
+  <div><label for="maxpx">Tracing size</label><select id="maxpx"><option value="600">Small (fast)</option><option value="1000" selected>Medium</option><option value="1600">Large (more detail, slower)</option></select></div>
+</div>
+<div class="checks">
+  <label><input type="checkbox" id="noWhite">Make the white background see-through</label>
+  <label id="invW" hidden><input type="checkbox" id="invert">Light lines on a dark background (invert)</label>
+  <label><input type="checkbox" id="strokes">Add thin outlines to hide hairline gaps</label>
+</div>
+<div class="btns">
+  <a class="btn" id="dl" hidden>Download SVG</a>
+  <button class="btn ghost" id="png" disabled>Download PNG</button>
+  <button class="btn ghost" id="copy" disabled>Copy SVG code</button>
+  <button class="btn ghost" id="zoom" disabled aria-pressed="false">Zoom in</button>
+</div>
+<p class="msg" id="msg"></p>
+<div class="i2s-cmp" id="cmp" hidden>
+  <figure><div class="i2s-box" id="boxA"><img id="orig" alt="Your original image"></div><figcaption id="capA">Original</figcaption></figure>
+  <figure><div class="i2s-box" id="boxB"><img id="out" alt="The traced SVG"></div><figcaption id="capB">SVG</figcaption><div class="i2s-pal" id="pal"></div></figure>
+</div>
+<script>
+(function () {
+  var src = null, name = 'image', svg = null, worker = null, busy = false, job = 0, timer = 0, origUrl = null, svgUrl = null, started = 0;
+  var TRACER = new URL('../assets/vendor/imagetracer/imagetracer.min.js', location.href).href;
+  function say(cls, t) { $('msg').className = 'msg ' + (cls || ''); $('msg').textContent = t || ''; }
+  function setMode(m) {
+    $('mode').value = m;
+    $('mColor').setAttribute('aria-pressed', m === 'color'); $('mBw').setAttribute('aria-pressed', m === 'bw');
+    $('colsW').hidden = m === 'bw'; $('thrW').hidden = $('invW').hidden = m !== 'bw';
+  }
+  $('mColor').addEventListener('click', function () { if ($('mode').value !== 'color') { setMode('color'); try { localStorage.setItem('gtn-image-to-svg-mode', 'color'); } catch (e) {} trace(); } });
+  $('mBw').addEventListener('click', function () { if ($('mode').value !== 'bw') { setMode('bw'); try { localStorage.setItem('gtn-image-to-svg-mode', 'bw'); } catch (e) {} trace(); } });
+  try { if (localStorage.getItem('gtn-image-to-svg-mode') === 'bw') setMode('bw'); } catch (e) {}
+  [['colors', 'colorsv'], ['thr', 'thrv'], ['detail', 'detailv'], ['smooth', 'smoothv'], ['speck', 'speckv']].forEach(function (p) {
+    var sync = function () { $(p[1]).textContent = $(p[0]).value; };
+    $(p[0]).addEventListener('input', sync); setTimeout(sync, 0);
+  });
+  ['colors', 'thr', 'detail', 'smooth', 'speck', 'maxpx', 'noWhite', 'invert', 'strokes'].forEach(function (id) { $(id).addEventListener('change', trace); });
+
+  function newWorker() {
+    var code = 'importScripts(' + JSON.stringify(TRACER) + ');onmessage=function(e){try{var s=ImageTracer.imagedataToSVG(e.data.img,e.data.opt);postMessage({id:e.data.id,svg:s});}catch(err){postMessage({id:e.data.id,err:String(err&&err.message||err)});}};';
+    var u = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    var w = new Worker(u); URL.revokeObjectURL(u);
+    return w;
+  }
+  function enable(on) { $('png').disabled = $('copy').disabled = $('zoom').disabled = !on; $('dl').hidden = !on; }
+
+  function trace() {
+    if (!src) return;
+    clearTimeout(timer);
+    timer = setTimeout(run, 200);
+  }
+  function run() {
+    var mine = ++job, m = $('mode').value, max = +$('maxpx').value, W = src.naturalWidth, H = src.naturalHeight, s = Math.min(1, max / Math.max(W, H));
+    var w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s)), c = document.createElement('canvas'); c.width = w; c.height = h;
+    var x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, w, h);
+    var id = x.getImageData(0, 0, w, h), d = id.data, i, det = +$('detail').value, sm = +$('smooth').value;
+    if (m === 'bw') {
+      var t = (100 - +$('thr').value) / 100 * 255, inv = $('invert').checked;
+      if (sm >= 3) id = blur(id, sm - 2), d = id.data;
+      for (i = 0; i < d.length; i += 4) {
+        var a = d[i + 3] / 255, l = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) * a + 255 * (1 - a);
+        if (inv) l = 255 - l;
+        var v = l < t ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+      }
+    }
+    var opt = {
+      ltres: Math.max(0.1, 2.2 - det * 0.2), qtres: Math.max(0.1, 0.4 + sm * 0.7 - det * 0.04), pathomit: +$('speck').value, rightangleenhance: sm < 3,
+      colorsampling: m === 'bw' ? 0 : 2, numberofcolors: m === 'bw' ? 2 : +$('colors').value, mincolorratio: 0, colorquantcycles: 3,
+      layering: 0, strokewidth: $('strokes').checked ? 1 : 0, linefilter: sm >= 4, scale: 1 / s, roundcoords: det >= 8 ? 2 : 1, viewbox: true, desc: false,
+      blurradius: m === 'bw' ? 0 : Math.max(0, sm - 1), blurdelta: 20
+    };
+    if (m === 'bw') opt.pal = [{ r: 0, g: 0, b: 0, a: 255 }, { r: 255, g: 255, b: 255, a: 255 }];
+    if (busy && worker) { worker.terminate(); worker = null; } // a newer setting replaces the trace still running
+    if (!worker) worker = newWorker();
+    busy = true; started = performance.now(); enable(false);
+    say('', 'Tracing the shapes… (' + w + ' × ' + h + ' px)');
+    var wk = worker;
+    wk.onmessage = function (e) {
+      if (e.data.id !== mine) return;
+      busy = false;
+      if (e.data.err) { say('bad', 'Tracing failed: ' + e.data.err.slice(0, 120) + '. Try fewer colours or a smaller tracing size.'); return; }
+      finish(e.data.svg, W, H, m);
+    };
+    wk.onerror = function (e) { if (mine !== job) return; busy = false; e.preventDefault && e.preventDefault(); say('bad', 'Tracing could not run in this browser. Try a smaller tracing size.'); worker = null; };
+    wk.postMessage({ id: mine, img: { width: w, height: h, data: d }, opt: opt });
+  }
+  function blur(img, r) {
+    var c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    var x = c.getContext('2d', { willReadFrequently: true }); x.putImageData(img, 0, 0);
+    var c2 = document.createElement('canvas'); c2.width = img.width; c2.height = img.height;
+    var y = c2.getContext('2d', { willReadFrequently: true }); y.filter = 'blur(' + r + 'px)'; y.drawImage(c, 0, 0);
+    return y.getImageData(0, 0, img.width, img.height);
+  }
+  function finish(out, W, H, m) {
+    out = out.replace(/<svg /, '<svg width="' + W + '" height="' + H + '" ');
+    out = out.replace(/<path[^>]*opacity="0"[^>]*\/>/g, ''); // fully see-through areas need no shapes
+    var white = function (r, g, b) { return +r > 235 && +g > 235 && +b > 235; };
+    if ($('noWhite').checked) out = out.replace(/<path[^>]*fill="rgb\((\d+),(\d+),(\d+)\)"[^>]*\/>/g, function (p, r, g, b) { return white(r, g, b) ? '' : p; });
+    if (m === 'bw' && $('invert').checked) out = out.replace(/rgb\(0,0,0\)/g, 'rgb(1,1,1)').replace(/rgb\(255,255,255\)/g, 'rgb(0,0,0)').replace(/rgb\(1,1,1\)/g, 'rgb(255,255,255)');
+    out = out.replace(/ desc="[^"]*"/g, '').replace(/ opacity="0\.99\d*"/g, '').replace(/ stroke="[^"]*" stroke-width="0"/g, '');
+    svg = out;
+    if (svgUrl) URL.revokeObjectURL(svgUrl);
+    var blob = new Blob([out], { type: 'image/svg+xml' });
+    svgUrl = URL.createObjectURL(blob); $('out').src = svgUrl;
+    $('dl').href = svgUrl; $('dl').download = name + '.svg';
+    var n = (out.match(/<path/g) || []).length, cols = {};
+    (out.match(/fill="rgb\(\d+,\d+,\d+\)"/g) || []).forEach(function (f) { cols[f.slice(6, -1)] = 1; });
+    $('pal').innerHTML = ''; Object.keys(cols).slice(0, 64).forEach(function (c) { var i = document.createElement('i'); i.style.background = c; i.title = c; $('pal').appendChild(i); });
+    $('capB').textContent = 'SVG · ' + n + (n === 1 ? ' shape' : ' shapes') + ' · ' + Object.keys(cols).length + (Object.keys(cols).length === 1 ? ' colour · ' : ' colours · ') + fmtBytes(blob.size);
+    $('cmp').hidden = false; enable(n > 0);
+    var secs = ((performance.now() - started) / 1000).toFixed(1);
+    if (!n) say('bad', 'Nothing was left to draw. Lower "Remove specks", or untick the see-through background option.');
+    else if (blob.size > 3 * 1048576) say('bad', 'Traced in ' + secs + ' s, but the SVG is very large (' + fmtBytes(blob.size) + '). Use fewer colours, less detail or remove bigger specks.');
+    else say('ok', 'Traced in ' + secs + ' s. Compare the two, adjust the sliders if needed, then download.');
+  }
+
+  function take(f) {
+    if (!f) return;
+    if (/svg/.test(f.type) || /\.svg$/i.test(f.name)) { say('bad', 'This is already an SVG. To turn an SVG into a PNG or JPG, use the SVG to PNG tool.'); return; }
+    if (!/^image\//.test(f.type) && !/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name)) { say('bad', '"' + f.name + '" is not an image. Choose a PNG, JPG, WebP, GIF or BMP.'); return; }
+    say('', 'Opening ' + f.name + '…');
+    loadImage(f, function (im) {
+      if (!im || !im.naturalWidth) { say('bad', /hei[cf]/i.test(f.type + f.name) ? 'HEIC photos (the iPhone format) cannot be opened in this browser. Convert it to JPG first with the HEIC to JPG tool.' : 'Could not open "' + f.name + '". It may be damaged or in a format your browser cannot read.'); return; }
+      if (im.naturalWidth * im.naturalHeight > 60e6) { say('bad', 'This picture is too large (' + im.naturalWidth + ' × ' + im.naturalHeight + '). Make it smaller with the Image Resizer first.'); return; }
+      src = im; name = (f.name.replace(/\.[^.]+$/, '') || 'image').replace(/[\\/:*?"<>|]+/g, '-'); svg = null;
+      if (origUrl) URL.revokeObjectURL(origUrl);
+      origUrl = URL.createObjectURL(f); $('orig').src = origUrl;
+      $('capA').textContent = 'Original · ' + im.naturalWidth + ' × ' + im.naturalHeight + ' px · ' + fmtBytes(f.size);
+      run();
+    });
+  }
+  setupDrop('drop', 'file', function (f) { $('file').value = ''; take(f); });
+  document.addEventListener('paste', function (e) {
+    var items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (var i = 0; i < items.length; i++) if (items[i].kind === 'file' && /^image\//.test(items[i].type)) {
+      var f = items[i].getAsFile(); if (f) { e.preventDefault(); take(new File([f], 'pasted-image.' + (f.type.split('/')[1] || 'png'), { type: f.type })); }
+      return;
+    }
+  });
+
+  $('copy').addEventListener('click', function () { if (svg) copyText(svg, $('copy')); });
+  $('zoom').addEventListener('click', function () {
+    var on = $('zoom').getAttribute('aria-pressed') !== 'true';
+    $('zoom').setAttribute('aria-pressed', on); $('zoom').textContent = on ? 'Fit to box' : 'Zoom in';
+    $('boxA').classList.toggle('zoom', on); $('boxB').classList.toggle('zoom', on);
+  });
+  // keep both zoomed views showing the same spot
+  ['boxA', 'boxB'].forEach(function (id, k) {
+    $(id).addEventListener('scroll', function () { var o = $(k ? 'boxA' : 'boxB'), me = $(id); if (Math.abs(o.scrollLeft - me.scrollLeft) > 1 || Math.abs(o.scrollTop - me.scrollTop) > 1) { o.scrollLeft = me.scrollLeft; o.scrollTop = me.scrollTop; } });
+  });
+  $('png').addEventListener('click', function () {
+    if (!svg || !src) return;
+    var W = src.naturalWidth, H = src.naturalHeight, k = Math.min(2, Math.sqrt(32e6 / (W * H)));
+    if (k < 1) k = Math.sqrt(32e6 / (W * H));
+    var img = new Image();
+    img.onload = function () {
+      var c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
+      var x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(function (b) {
+        if (!b) { say('bad', 'Your browser could not make a PNG this big.'); return; }
+        var u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name + '-traced.png'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+        say('ok', 'Saved ' + name + '-traced.png (' + c.width + ' × ' + c.height + ' px, ' + fmtBytes(b.size) + ').');
+      }, 'image/png');
+    };
+    img.onerror = function () { say('bad', 'Could not draw the SVG as a PNG in this browser.'); };
+    img.src = svgUrl;
+  });
+})();
+</script>

@@ -31,7 +31,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="../assets/style.css?v=b27d47f922">
 <script src="../assets/tools-index.js?v=50564cf374"></script>
-<script src="../assets/site.js?v=e887c7fc66"></script>
+<script src="../assets/site.js?v=6be77eee3b"></script>
 <script>window.FIREBASE_CONFIG={"apiKey":"AIzaSyCqeIkR-rHXuJc-2n7el3zyFf51aN2yYsA","authDomain":"gettoolnest-d0f2e.firebaseapp.com","projectId":"gettoolnest-d0f2e","storageBucket":"gettoolnest-d0f2e.firebasestorage.app","messagingSenderId":"767749992795","appId":"1:767749992795:web:db89d1757c3d3a611bea7e"};</script><script defer src="../assets/cloud.js"></script>
 
 
@@ -291,13 +291,21 @@
     ico(master()).then(function (d) { offer(new Blob([d], { type: 'image/x-icon' }), 'favicon.ico', 'Saved favicon.ico (16, 32 and 48 px)'); }).catch(function (e) { say('bad', e.message); }).then(function () { busy = false; sync(); });
   });
   $('copy').addEventListener('click', function () { copyText($('html').value, $('copy')); });
+  var transTouched = false;
+  $('trans').addEventListener('change', function () { transTouched = true; });
   PT.drop(false, function (f) {
     if (!/^image\//.test(f.type) && !/\.(jpe?g|png|webp|gif|bmp|svg|ico|avif)$/i.test(f.name)) { say('bad', '"' + f.name + '" is not an image. Please choose a PNG, JPG or SVG logo.'); return; }
     loadImage(f, function (im) {
       if (!im || !(im.naturalWidth || /svg/.test(f.type))) { say('bad', 'Could not read "' + f.name + '". It may be damaged or in a format your browser cannot open.'); return; }
       img = im;
+      // a logo with see-through parts keeps them, unless the person already chose a background themselves
+      var clear = false;
+      if (!transTouched && !$('trans').checked) {
+        try { var t = document.createElement('canvas'); t.width = t.height = 64; var tx = t.getContext('2d'); tx.drawImage(im, 0, 0, 64, 64); var px = tx.getImageData(0, 0, 64, 64).data; for (var i = 3; i < px.length; i += 4) if (px[i] < 250) { clear = true; break; } } catch (e) {}
+        if (clear) $('trans').checked = true;
+      }
       var w = im.naturalWidth, h = im.naturalHeight, vec = /svg/i.test(f.type) || /\.svg$/i.test(f.name), small = !vec && w && h && Math.min(w, h) < 192;
-      say(small ? 'bad' : '', f.name + (w && !vec ? ' · ' + w + ' × ' + h + ' px.' : '.') + (small ? ' This picture is small, so the big icons may look soft. A picture of 512 × 512 px or more is best.' : w !== h ? ' It is not square: choose Fit to show the whole picture or fill the square.' : ''));
+      say(small ? 'bad' : '', f.name + (w && !vec ? ' · ' + w + ' × ' + h + ' px.' : '.') + (small ? ' This picture is small, so the big icons may look soft. A picture of 512 × 512 px or more is best.' : w !== h ? ' It is not square: choose Fit to show the whole picture or fill the square.' : '') + (clear ? ' It has see-through parts, so See-through is switched on. Untick it to put a colour behind it.' : ''));
       draw();
     });
   });

@@ -2474,7 +2474,7 @@ module.exports = [
       'It works out each person’s balance (what they paid minus their share), then repeatedly matches the person who owes the most with the person owed the most. This settles everyone in as few payments as possible.'
     ],
     [ 'Can only some people share a cost?', 'Yes. Untick anyone who did not share an expense, such as someone who skipped a dinner.' ],
-    [ 'How is rounding handled?', 'Amounts are split to the cent. If a cost does not divide evenly, the extra cent goes to the first people ticked, so totals always match.' ],
+    [ 'How is rounding handled?', 'Amounts are split to the cent (to the whole unit for currencies without cents, such as yen). If a cost does not divide evenly, the extra cents go to different people on each expense, so nobody always pays more and totals always match.' ],
     [ 'Is my data saved?', 'Yes, in this browser only, so you can add expenses during a trip. Nothing is uploaded.' ],
     [ 'Can I use any currency?', 'Yes. Pick from the list or type your own symbol.' ]
   ],
