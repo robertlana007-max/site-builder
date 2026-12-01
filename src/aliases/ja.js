@@ -1,6 +1,11 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: ja
 module.exports = {
+"audio-volume-booster":["音量を上げる","音声 音量 調整","動画 音量 上げる","ノーマライズ"],
+"family-tree-maker":["家系図","家系図 作成","家系図 無料","ファミリーツリー"],
+"org-chart-maker":["組織図","組織図 作成","体制図","組織図 テンプレート"],
+"gantt-chart-maker":["ガントチャート","ガントチャート 作成","工程表","プロジェクト スケジュール"],
+"flowchart-maker":["フローチャート作成","フローチャート","流れ図","フロー図 作成"],
 "online-whiteboard":["オンライン ホワイトボード","ホワイトボード アプリ","お絵かきボード","デジタル ホワイトボード"],
 "chart-maker":["グラフ作成","円グラフ 作成","棒グラフ 作成 無料","グラフ メーカー"],
 "image-to-svg":["画像 svg 変換","png svg 変換","画像 ベクター化","ロゴ ベクター化"],

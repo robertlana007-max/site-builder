@@ -1,6 +1,11 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: zh
 module.exports = {
+"audio-volume-booster":["音量放大","提高音频音量","视频声音变大","音频标准化"],
+"family-tree-maker":["家谱","族谱制作","家族树","家谱图"],
+"org-chart-maker":["组织架构图","组织结构图","公司架构图","制作组织架构图"],
+"gantt-chart-maker":["甘特图","甘特图制作","项目进度表","项目时间线"],
+"flowchart-maker":["流程图","在线流程图","流程图制作","画流程图"],
 "online-whiteboard":["在线白板","电子白板","在线画板","手绘白板"],
 "chart-maker":["图表制作","在线做图表","饼图生成器","柱状图制作"],
 "image-to-svg":["图片转svg","png转svg","位图转矢量","图片矢量化"],

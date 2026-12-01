@@ -1,0 +1,663 @@
+<style>
+.ocm-charts { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 12px; }
+.ocm-charts > div { flex: 1 1 220px; min-width: 0; }
+.ocm-charts select { width: 100%; }
+.ocm-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.ocm-bar .btn { min-height: 40px; padding: 6px 12px; font-size: 14.5px; }
+.ocm-bar select, .ocm-bar input[type=search] { width: auto; min-height: 40px; }
+.ocm-bar input[type=search] { flex: 1 1 160px; min-width: 0; }
+.ocm-stage { position: relative; height: min(70vh, 660px); min-height: 380px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #f8fafc; }
+@media (max-width: 600px) { .ocm-stage { height: 62vh; min-height: 340px; } }
+.ocm-stage > svg { display: block; width: 100%; height: 100%; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; }
+.ocm-stage > svg:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
+.ocm-zoom { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+.ocm-zoom button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: #1f2430; font: 600 18px/1 inherit; font-family: inherit; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.ocm-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; font-size: 13.5px; }
+.ocm-legend label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px 3px 4px; margin: 0; font-weight: 600; cursor: pointer; }
+.ocm-legend input[type=color] { width: 22px; height: 22px; border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; }
+.ocm-panel { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 12px 0; }
+.ocm-panel h3 { margin: 0 0 10px; font-size: 16px; }
+.ocm-panel .fields { margin-bottom: 10px; }
+.ocm-photo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ocm-photo img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line); }
+.ocm-photo .btn { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+.ocm-panel .btns .btn { min-height: 40px; }
+.ocm-list { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+.ocm-list summary { font-weight: 700; cursor: pointer; }
+.ocm-list textarea { width: 100%; min-height: 170px; font-family: var(--mono); font-size: 13.5px; white-space: pre; }
+.ocm-hint { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }
+</style>
+<div class="ocm-charts">
+  <div><label for="chartSel">Your org charts (saved in this browser)</label><select id="chartSel" data-nomemo></select></div>
+  <button class="btn ghost" id="cNew" type="button">New</button>
+  <button class="btn ghost" id="cRen" type="button">Rename</button>
+  <button class="btn ghost danger" id="cDel" type="button">Delete</button>
+</div>
+<div class="ocm-bar" role="toolbar" aria-label="Org chart tools">
+  <button class="btn" id="addTop" type="button">+ Person</button>
+  <button class="btn ghost" id="undo" type="button" title="Undo (Ctrl+Z)">Undo</button>
+  <button class="btn ghost" id="redo" type="button" title="Redo (Ctrl+Y)">Redo</button>
+  <select id="dir" aria-label="Direction" data-nomemo><option value="TB">Top to bottom</option><option value="LR">Left to right</option></select>
+  <label class="btn ghost" style="gap:6px;font-weight:600"><input type="checkbox" id="stack" checked data-nomemo style="width:18px;height:18px;margin:0"> Stack big teams</label>
+  <button class="btn ghost" id="expandAll" type="button">Expand all</button>
+  <input type="search" id="find" placeholder="Find a person…" aria-label="Find a person" data-nomemo>
+</div>
+<div class="ocm-stage" id="stage">
+  <svg id="cv" tabindex="0" role="application" aria-label="Organisation chart. Tap a person to select and edit them." xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg>
+  <div class="ocm-zoom">
+    <button type="button" id="zin" aria-label="Zoom in">+</button>
+    <button type="button" id="zout" aria-label="Zoom out">−</button>
+    <button type="button" id="zfit" aria-label="Fit the whole chart" style="font-size:13px">Fit</button>
+  </div>
+</div>
+<div class="ocm-legend" id="legend" aria-label="Departments and colours"></div>
+<p class="ocm-hint">Tap a person to edit them below. Drag a person onto someone else to change their manager. Tap the small circle under a card to fold or unfold a team. Drag the background to pan, wheel or pinch to zoom.</p>
+<div class="ocm-panel" id="panel">
+  <h3 id="pTitle">Selected person</h3>
+  <p class="ocm-hint" id="pNone" style="margin:0">Select a person on the chart, or press “+ Person”.</p>
+  <div id="pForm" hidden>
+    <div class="fields">
+      <div><label for="fName">Name</label><input type="text" id="fName" maxlength="80" data-nomemo autocomplete="off"></div>
+      <div><label for="fRole">Job title or role</label><input type="text" id="fRole" maxlength="80" data-nomemo autocomplete="off"></div>
+      <div><label for="fDept">Department or team</label><input type="text" id="fDept" maxlength="60" list="deptList" data-nomemo autocomplete="off"><datalist id="deptList"></datalist></div>
+      <div><label for="fMgr">Reports to</label><select id="fMgr" data-nomemo></select></div>
+    </div>
+    <div class="ocm-photo"><img id="fImg" alt="" hidden><button class="btn ghost" type="button" id="fPhoto">Add photo</button><button class="btn ghost danger" type="button" id="fNoPhoto" hidden>Remove photo</button><input type="file" id="photoFile" accept="image/*" hidden data-nomemo></div>
+    <div class="btns" style="margin-top:0">
+      <button class="btn" type="button" id="aReport">+ Report</button>
+      <button class="btn ghost" type="button" id="aPeer">+ Colleague</button>
+      <button class="btn ghost" type="button" id="aBoss">+ Manager above</button>
+      <button class="btn ghost danger" type="button" id="aDel">Delete person</button>
+    </div>
+  </div>
+</div>
+<details class="ocm-list" id="listBox">
+  <summary>Make or edit the chart from a list (paste from a spreadsheet)</summary>
+  <p class="ocm-hint">One person per line: <b>Name, Role, Manager, Department</b>. Separate with commas or tabs (copy cells straight from Excel or Google Sheets). The manager is the name of another person in the list; leave it empty for the top person. A header row is fine.</p>
+  <textarea id="src" data-nomemo spellcheck="false" aria-label="People list" placeholder="Name	Role	Manager	Department&#10;Amina Yusuf	Director		Management&#10;Li Wei	Head of Sales	Amina Yusuf	Sales&#10;Carlos Silva	Sales rep	Li Wei	Sales"></textarea>
+  <div class="btns">
+    <button class="btn" id="build" type="button">Make chart from list</button>
+    <button class="btn ghost" id="toList" type="button">Put this chart in the box</button>
+    <button class="btn ghost" id="csvIn" type="button">Import CSV file</button>
+    <button class="btn ghost" id="csvOut" type="button">Export CSV</button>
+    <input type="file" id="csvFile" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden data-nomemo>
+  </div>
+</details>
+<div class="fields" style="margin-top:14px">
+  <div><label for="paper">PDF paper size</label><select id="paper"><option value="a4">A4</option><option value="letter">US Letter</option><option value="a3">A3</option></select></div>
+  <div><label for="pages">PDF size</label><select id="pages"><option value="pages">Readable (more pages if needed)</option><option value="fit">Everything on one page</option></select></div>
+</div>
+<div class="btns">
+  <button class="btn" id="png" type="button">Download PNG</button>
+  <button class="btn ghost" id="svg" type="button">Download SVG</button>
+  <button class="btn ghost" id="pdf" type="button">Download PDF</button>
+  <button class="btn ghost" id="json" type="button">Export JSON</button>
+  <button class="btn ghost" id="imp" type="button">Import JSON</button>
+  <input type="file" id="impFile" accept="application/json,.json" hidden data-nomemo>
+</div>
+<p class="msg" id="msg" aria-live="polite"></p>
+<script>
+(function () {
+  var KEY = 'gtn-org-chart-maker', FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  var PALETTE = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#4f46e5', '#0d9488', '#9333ea'];
+  var CW = 210, CH = 76, GAP = 24, LEVEL = 64, STACK_ROW = 12;
+  var cv = $('cv'), world = $('world'), stage = $('stage'), meas = document.createElement('canvas').getContext('2d');
+  var store, ch, sel = null, view = { x: 0, y: 0, k: 1 }, undoS = [], redoS = [], pos = {}, kids = {}, roots = [];
+
+  function say(cls, t) { $('msg').className = 'msg ' + (cls || ''); $('msg').textContent = t || ''; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function uid() { return Math.random().toString(36).slice(2, 10); }
+  function person(name, role, dept, mgr) { return { id: uid(), name: name || 'New person', role: role || '', dept: dept || '', mgr: mgr || '' }; }
+  function sample() {
+    var a = person('Amina Yusuf', 'Director', 'Management'), b = person('Li Wei', 'Head of Sales', 'Sales', a.id), c = person('Priya Nair', 'Head of Product', 'Product', a.id), d = person('Jonas Berg', 'Finance Lead', 'Finance', a.id);
+    var e = person('Carlos Silva', 'Sales rep', 'Sales', b.id), f = person('Fatima Khan', 'Sales rep', 'Sales', b.id), g = person('Kenji Sato', 'Designer', 'Product', c.id), h = person('Ana Costa', 'Developer', 'Product', c.id), i = person('Olu Adeyemi', 'Developer', 'Product', c.id);
+    return { id: uid(), name: 'My organisation', at: Date.now(), people: [a, b, c, d, e, f, g, h, i], colors: {} };
+  }
+  function load() {
+    try { store = JSON.parse(localStorage.getItem(KEY)); } catch (e) { store = null; }
+    if (!store || !Array.isArray(store.charts) || !store.charts.length) { var s = sample(); store = { cur: s.id, charts: [s] }; }
+    store.charts = store.charts.map(function (c) { try { return clean(c); } catch (e) { return null; } }).filter(Boolean);
+    if (!store.charts.length) store.charts.push(sample());
+    ch = store.charts.filter(function (c) { return c.id === store.cur; })[0] || store.charts[0];
+  }
+  var saveT = 0;
+  function save() {
+    clearTimeout(saveT);
+    saveT = setTimeout(function () {
+      ch.at = Date.now(); store.cur = ch.id;
+      try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { say('bad', 'Could not save: this browser\'s storage is full (photos take space). Export JSON to keep a copy, or remove some photos.'); }
+    }, 200);
+  }
+  function byId(id) { for (var i = 0; i < ch.people.length; i++) if (ch.people[i].id === id) return ch.people[i]; return null; }
+  function snapUndo() { undoS.push(JSON.stringify(ch.people)); if (undoS.length > 100) undoS.shift(); redoS = []; }
+  function restore(from, to) { if (!from.length) return; to.push(JSON.stringify(ch.people)); ch.people = JSON.parse(from.pop()); if (sel && !byId(sel)) sel = null; changed(); }
+
+  // ---------- structure ----------
+  function structure() {
+    kids = {}; roots = [];
+    var ids = {}; ch.people.forEach(function (p) { ids[p.id] = p; kids[p.id] = []; });
+    ch.people.forEach(function (p) {
+      var m = p.mgr && ids[p.mgr] && p.mgr !== p.id ? p.mgr : '';
+      // a loop (A reports to B reports to A) is broken by treating this person as a top person
+      if (m) { var seen = {}, cur = m, loop = false; while (cur && !seen[cur]) { if (cur === p.id) { loop = true; break; } seen[cur] = 1; cur = ids[cur] && ids[cur].mgr; } if (loop) m = ''; }
+      if (m) kids[m].push(p); else roots.push(p);
+    });
+  }
+  function count(id) { var n = 0; (kids[id] || []).forEach(function (k) { n += 1 + count(k.id); }); return n; }
+  function deptColor(d) {
+    if (!d) return '#64748b';
+    ch.colors = ch.colors || {};
+    if (!ch.colors[d]) { var used = Object.keys(ch.colors).length; ch.colors[d] = PALETTE[used % PALETTE.length]; }
+    return ch.colors[d];
+  }
+
+  // ---------- tidy tree layout (contours, like Reingold–Tilford) ----------
+  // Works in "breadth" (across) and "level" (down) units, then maps to x/y for either direction.
+  function layout() {
+    structure(); pos = {};
+    var TB = $('dir').value !== 'LR', bw = TB ? CW : CH, bd = TB ? CH : CW, lgap = TB ? LEVEL : 90, bgap = TB ? GAP : 16, stackOn = $('stack').checked;
+    function lay(p) { // returns {cont:[[l,r],...], place: fn(x,levelStart)}
+      var ks = p.collapsed ? [] : kids[p.id], leaves = ks.every(function (k) { return !kids[k.id].length || k.collapsed; });
+      if (TB && stackOn && ks.length >= 4 && leaves) { // a column of people under the manager
+        var rows = ks.length, depthPx = rows * (CH + STACK_ROW), lv = Math.ceil(depthPx / (bd + lgap)), cont = [[-bw / 2, bw / 2]];
+        for (var i = 0; i < lv; i++) cont.push([-bw / 2 + 28, bw / 2 + 28]);
+        return { cont: cont, place: function (x, y) { pos[p.id] = { x: x, y: y }; ks.forEach(function (k, j) { pos[k.id] = { x: x + 28, y: y + bd + 28 + j * (CH + STACK_ROW), stacked: true, from: p.id }; }); } };
+      }
+      if (!ks.length) return { cont: [[-bw / 2, bw / 2]], place: function (x, y) { pos[p.id] = { x: x, y: y }; } };
+      var subs = ks.map(lay), offs = [0], merged = subs[0].cont.slice();
+      for (var s = 1; s < subs.length; s++) {
+        var c = subs[s].cont, shift = -Infinity;
+        for (var d = 0; d < Math.min(c.length, merged.length); d++) shift = Math.max(shift, merged[d][1] - c[d][0] + bgap);
+        offs.push(shift);
+        for (d = 0; d < c.length; d++) { var seg = [c[d][0] + shift, c[d][1] + shift]; if (d < merged.length) merged[d] = [Math.min(merged[d][0], seg[0]), Math.max(merged[d][1], seg[1])]; else merged.push(seg); }
+      }
+      var mid = (offs[0] + offs[offs.length - 1]) / 2, cont2 = [[-bw / 2, bw / 2]];
+      merged.forEach(function (m) { cont2.push([m[0] - mid, m[1] - mid]); });
+      return { cont: cont2, place: function (x, y) { pos[p.id] = { x: x, y: y }; subs.forEach(function (sb, i) { sb.place(x + offs[i] - mid, y + bd + lgap); }); } };
+    }
+    var x = 0, prev = null;
+    roots.forEach(function (r) {
+      var L = lay(r);
+      if (prev) { var shift = -Infinity; for (var d = 0; d < Math.min(prev.length, L.cont.length); d++) shift = Math.max(shift, prev[d][1] - L.cont[d][0] + bgap * 3); x = shift; }
+      L.place(x, 0);
+      var nc = L.cont.map(function (c) { return [c[0] + x, c[1] + x]; });
+      if (prev) { for (var d2 = 0; d2 < nc.length; d2++) { if (d2 < prev.length) prev[d2] = [Math.min(prev[d2][0], nc[d2][0]), Math.max(prev[d2][1], nc[d2][1])]; else prev.push(nc[d2]); } } else prev = nc;
+    });
+    if (!TB) Object.keys(pos).forEach(function (id) { var q = pos[id]; pos[id] = { x: q.y, y: q.x, stacked: q.stacked, from: q.from }; });
+  }
+
+  // ---------- drawing ----------
+  function fitText(t, w, font) { meas.font = font; t = String(t || ''); if (meas.measureText(t).width <= w) return t; while (t.length > 1 && meas.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
+  function initials(n) { var p = String(n || '?').trim().split(/\s+/); return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); }
+  function render(opt) {
+    opt = opt || {};
+    var TB = $('dir').value !== 'LR', lines = '', cards = '', defs = '';
+    ch.people.forEach(function (p) {
+      var q = pos[p.id]; if (!q) return;
+      var ks = p.collapsed ? [] : kids[p.id];
+      ks.forEach(function (k) {
+        var r = pos[k.id]; if (!r) return;
+        if (r.stacked) { var sx = q.x - CW / 2 + 12; lines += '<path d="M' + sx + ' ' + (q.y + CH / 2) + 'V' + r.y + 'H' + (r.x - CW / 2) + '"/>'; }
+        else if (TB) { var my = q.y + CH / 2 + LEVEL / 2; lines += '<path d="M' + q.x + ' ' + (q.y + CH / 2) + 'V' + my + 'H' + r.x + 'V' + (r.y - CH / 2) + '"/>'; }
+        else { var mx = q.x + CW / 2 + 45; lines += '<path d="M' + (q.x + CW / 2) + ' ' + q.y + 'H' + mx + 'V' + r.y + 'H' + (r.x - CW / 2) + '"/>'; }
+      });
+    });
+    ch.people.forEach(function (p, i) {
+      var q = pos[p.id]; if (!q) return;
+      var x = q.x - CW / 2, y = q.y - CH / 2, col = deptColor(p.dept), isSel = !opt.plain && sel === p.id, hl = !opt.plain && hits[p.id];
+      cards += '<g' + (opt.plain ? '' : ' data-id="' + p.id + '" style="cursor:pointer"') + '>';
+      cards += '<rect x="' + x + '" y="' + y + '" width="' + CW + '" height="' + CH + '" rx="10" fill="#ffffff" stroke="' + (isSel ? '#2563eb' : hl ? '#f59e0b' : '#cbd5e1') + '" stroke-width="' + (isSel || hl ? 3 : 1.2) + '"/>';
+      cards += '<path d="M' + (x + 10) + ' ' + y + 'H' + (x + CW - 10) + 'A10 10 0 0 1 ' + (x + CW) + ' ' + (y + 10) + 'V' + (y + 14) + 'H' + x + 'V' + (y + 10) + 'A10 10 0 0 1 ' + (x + 10) + ' ' + y + 'Z" fill="' + col + '" stroke="none"/>';
+      var px = x + 30, py = y + 14 + (CH - 14) / 2, tx = x + 58, tw = CW - 66;
+      if (p.photo) {
+        var cid = 'oc' + i + (opt.plain ? 'x' : '');
+        defs += '<clipPath id="' + cid + '"><circle cx="' + px + '" cy="' + py + '" r="21"/></clipPath>';
+        cards += '<image href="' + esc(p.photo) + '" xlink:href="' + esc(p.photo) + '" x="' + (px - 21) + '" y="' + (py - 21) + '" width="42" height="42" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + cid + ')"/>';
+        cards += '<circle cx="' + px + '" cy="' + py + '" r="21" fill="none" stroke="' + col + '" stroke-width="2"/>';
+      } else {
+        cards += '<circle cx="' + px + '" cy="' + py + '" r="21" fill="' + col + '" opacity=".15"/><text x="' + px + '" y="' + (py + 5) + '" text-anchor="middle" font-family="' + esc(FONT) + '" font-size="15" font-weight="700" fill="' + col + '">' + esc(initials(p.name)) + '</text>';
+      }
+      var f1 = '700 14px ' + FONT, f2 = '13px ' + FONT, f3 = '11.5px ' + FONT;
+      cards += '<text font-family="' + esc(FONT) + '" fill="#1f2430"><tspan x="' + tx + '" y="' + (y + 36) + '" font-size="14" font-weight="700">' + esc(fitText(p.name, tw, f1)) + '</tspan>' +
+        '<tspan x="' + tx + '" y="' + (y + 53) + '" font-size="13" fill="#475569">' + esc(fitText(p.role, tw, f2)) + '</tspan>' +
+        (p.dept ? '<tspan x="' + tx + '" y="' + (y + 68) + '" font-size="11.5" fill="' + col + '">' + esc(fitText(p.dept, tw, f3)) + '</tspan>' : '') + '</text>';
+      var n = kids[p.id] ? kids[p.id].length : 0;
+      if (n) {
+        var bx = TB ? q.x : q.x + CW / 2 + 12, by = TB ? q.y + CH / 2 + 12 : q.y;
+        if (!p.collapsed && pos[kids[p.id][0].id] && pos[kids[p.id][0].id].stacked) { bx = q.x + CW / 2 - 14; by = q.y + CH / 2; }
+        if (p.collapsed || !opt.plain) {
+          cards += '<g' + (opt.plain ? '' : ' data-fold="' + p.id + '"') + '><circle cx="' + bx + '" cy="' + by + '" r="11" fill="' + (p.collapsed ? col : '#ffffff') + '" stroke="' + col + '" stroke-width="1.5"/>' +
+            '<text x="' + bx + '" y="' + (by + 4) + '" text-anchor="middle" font-family="' + esc(FONT) + '" font-size="' + (p.collapsed ? 10.5 : 14) + '" font-weight="700" fill="' + (p.collapsed ? '#fff' : col) + '">' + (p.collapsed ? count(p.id) : '−') + '</text></g>';
+        }
+      }
+      cards += '</g>';
+    });
+    return (defs ? '<defs>' + defs + '</defs>' : '') + '<g fill="none" stroke="#94a3b8" stroke-width="1.6">' + lines + '</g>' + cards;
+  }
+  function bounds() {
+    var b = { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity };
+    Object.keys(pos).forEach(function (id) { var q = pos[id]; b.x1 = Math.min(b.x1, q.x - CW / 2); b.x2 = Math.max(b.x2, q.x + CW / 2 + 24); b.y1 = Math.min(b.y1, q.y - CH / 2); b.y2 = Math.max(b.y2, q.y + CH / 2 + 24); });
+    if (!isFinite(b.x1)) b = { x1: -100, y1: -50, x2: 100, y2: 50 };
+    return b;
+  }
+  var hits = {};
+  function drawNow() {
+    var r = cv.getBoundingClientRect();
+    world.setAttribute('transform', 'translate(' + (r.width / 2 + view.x) + ' ' + (r.height / 2 + view.y) + ') scale(' + view.k + ')');
+    world.innerHTML = render();
+  }
+  function changed(noSave) { layout(); drawNow(); panel(); legend(); buttons(); if (!noSave) save(); }
+  function buttons() { $('undo').disabled = !undoS.length; $('redo').disabled = !redoS.length; }
+  function legend() {
+    var used = {}; ch.people.forEach(function (p) { if (p.dept) used[p.dept] = 1; });
+    var ds = Object.keys(used).sort(function (a, b) { return a.localeCompare(b); });
+    $('legend').innerHTML = ds.map(function (d, i) { return '<label title="Change the colour of ' + esc(d) + '"><input type="color" data-dept="' + i + '" value="' + deptColor(d) + '" data-nomemo>' + esc(d) + '</label>'; }).join('');
+    Array.prototype.forEach.call($('legend').querySelectorAll('input'), function (inp) {
+      var d = ds[+inp.getAttribute('data-dept')];
+      inp.addEventListener('input', function () { ch.colors[d] = inp.value; drawNow(); save(); });
+    });
+    $('deptList').innerHTML = ds.map(function (d) { return '<option value="' + esc(d) + '">'; }).join('');
+  }
+
+  // ---------- selected person panel ----------
+  function panel() {
+    var p = sel && byId(sel);
+    $('pNone').hidden = !!p; $('pForm').hidden = !p;
+    if (!p) { $('pTitle').textContent = ch.people.length + ' people'; return; }
+    $('pTitle').textContent = 'Selected: ' + p.name;
+    if (document.activeElement !== $('fName')) $('fName').value = p.name;
+    if (document.activeElement !== $('fRole')) $('fRole').value = p.role;
+    if (document.activeElement !== $('fDept')) $('fDept').value = p.dept;
+    // a manager can be anyone who is not this person or below them
+    var below = {}; (function mark(id) { (kids[id] || []).forEach(function (k) { below[k.id] = 1; mark(k.id); }); })(p.id);
+    var opts = ch.people.filter(function (o) { return o.id !== p.id && !below[o.id]; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    $('fMgr').innerHTML = '<option value="">Nobody (top of the chart)</option>' + opts.map(function (o) { return '<option value="' + o.id + '">' + esc(o.name + (o.role ? ' · ' + o.role : '')) + '</option>'; }).join('');
+    $('fMgr').value = byId(p.mgr) && !below[p.mgr] ? p.mgr : '';
+    $('fImg').hidden = !p.photo; if (p.photo) $('fImg').src = p.photo; else $('fImg').removeAttribute('src');
+    $('fNoPhoto').hidden = !p.photo; $('fPhoto').textContent = p.photo ? 'Change photo' : 'Add photo';
+  }
+  var typing = false;
+  ['fName', 'fRole', 'fDept'].forEach(function (id) {
+    var key = { fName: 'name', fRole: 'role', fDept: 'dept' }[id];
+    $(id).addEventListener('focus', function () { typing = false; });
+    $(id).addEventListener('input', function () {
+      var p = sel && byId(sel); if (!p) return;
+      if (!typing) { snapUndo(); typing = true; }
+      p[key] = $(id).value.slice(0, 80); if (key === 'name' && !p.name.trim()) p.name = '';
+      layout(); drawNow(); legend(); buttons(); $('pTitle').textContent = 'Selected: ' + (p.name || '(no name)'); save();
+    });
+    $(id).addEventListener('change', function () { var p = sel && byId(sel); if (p && key === 'name' && !p.name.trim()) { p.name = 'No name'; changed(); } typing = false; });
+  });
+  $('fMgr').addEventListener('change', function () { var p = byId(sel); if (!p) return; snapUndo(); p.mgr = $('fMgr').value; changed(); reveal(p.id); });
+  function add(mgr, after) {
+    snapUndo(); var p = person('New person', '', after ? after.dept : '', mgr);
+    if (mgr) { var m = byId(mgr); if (m) { m.collapsed = false; if (!after) p.dept = m.dept; } }
+    var i = after ? ch.people.indexOf(after) + 1 : ch.people.length; ch.people.splice(i, 0, p);
+    sel = p.id; changed(); reveal(p.id); $('fName').focus(); $('fName').select(); return p;
+  }
+  $('addTop').addEventListener('click', function () { add(sel || '', null); });
+  $('aReport').addEventListener('click', function () { if (sel) add(sel, null); });
+  $('aPeer').addEventListener('click', function () { var p = byId(sel); if (p) add(p.mgr, p); });
+  $('aBoss').addEventListener('click', function () {
+    var p = byId(sel); if (!p) return; snapUndo();
+    var b = person('New manager', '', p.dept, p.mgr); ch.people.splice(ch.people.indexOf(p), 0, b); p.mgr = b.id;
+    sel = b.id; changed(); reveal(b.id); $('fName').focus(); $('fName').select();
+  });
+  $('aDel').addEventListener('click', function () {
+    var p = byId(sel); if (!p) return;
+    var n = kids[p.id].length;
+    if (n && !confirm('Delete ' + p.name + '? Their ' + n + (n === 1 ? ' report moves' : ' reports move') + ' up to ' + (byId(p.mgr) ? byId(p.mgr).name : 'the top') + '.')) return;
+    snapUndo(); ch.people.forEach(function (o) { if (o.mgr === p.id) o.mgr = p.mgr; }); ch.people.splice(ch.people.indexOf(p), 1);
+    sel = byId(p.mgr) ? p.mgr : null; changed(); say('', p.name + ' was deleted. Undo brings them back.');
+  });
+  $('fPhoto').addEventListener('click', function () { $('photoFile').click(); });
+  $('fNoPhoto').addEventListener('click', function () { var p = byId(sel); if (!p) return; snapUndo(); delete p.photo; changed(); });
+  $('photoFile').addEventListener('change', function () {
+    var f = $('photoFile').files[0], p = byId(sel); $('photoFile').value = ''; if (!f || !p) return;
+    if (!/^image\//.test(f.type) && !/\.(jpe?g|png|gif|webp|bmp|avif)$/i.test(f.name)) { say('bad', '"' + f.name + '" is not a picture. Choose a JPG, PNG or WebP photo.'); return; }
+    if (f.size > 40e6) { say('bad', 'That picture is too big (over 40 MB).'); return; }
+    loadImage(f, function (img) {
+      if (!img || !img.naturalWidth) { say('bad', 'Could not open that picture. Try a JPG or PNG.'); return; }
+      var S = 128, c = document.createElement('canvas'), s = Math.min(img.naturalWidth, img.naturalHeight); c.width = c.height = S;
+      var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, S, S);
+      x.drawImage(img, (img.naturalWidth - s) / 2, Math.max(0, (img.naturalHeight - s) / 2 - (img.naturalHeight - s) * 0.15), s, s, 0, 0, S, S);
+      snapUndo(); p.photo = c.toDataURL('image/jpeg', 0.82); changed(); say('ok', 'Photo added. It is cropped to a circle and kept small so it saves in the browser.');
+    });
+  });
+
+  // ---------- view ----------
+  function toWorld(cx, cy) { var r = cv.getBoundingClientRect(); return { x: (cx - r.left - r.width / 2 - view.x) / view.k, y: (cy - r.top - r.height / 2 - view.y) / view.k }; }
+  function zoomAt(f, cx, cy) {
+    var r = cv.getBoundingClientRect(); if (cx == null) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+    var k = Math.min(3, Math.max(0.08, view.k * f)), w = toWorld(cx, cy);
+    view.k = k; view.x = cx - r.left - r.width / 2 - w.x * k; view.y = cy - r.top - r.height / 2 - w.y * k; drawNow();
+  }
+  function fit() {
+    var b = bounds(), r = cv.getBoundingClientRect(); if (!r.width) return;
+    view.k = Math.min(1.2, Math.max(0.08, Math.min(r.width / (b.x2 - b.x1 + 40), r.height / (b.y2 - b.y1 + 40))));
+    view.x = -(b.x1 + b.x2) / 2 * view.k; view.y = -(b.y1 + b.y2) / 2 * view.k; drawNow();
+  }
+  function reveal(id) {
+    var q = pos[id], r = cv.getBoundingClientRect(); if (!q) return;
+    var sx = r.width / 2 + view.x + q.x * view.k, sy = r.height / 2 + view.y + q.y * view.k, m = 60;
+    if (sx < m || sx > r.width - m || sy < m || sy > r.height - m) { if (view.k < 0.5) view.k = 0.8; view.x = -q.x * view.k; view.y = -q.y * view.k; drawNow(); }
+  }
+
+  // ---------- pointer: select, drag a person onto a new manager, pan, pinch ----------
+  var pts = {}, drag = null;
+  function hitAt(cx, cy) {
+    var el = document.elementFromPoint(cx, cy);
+    while (el && el !== cv) { if (el.getAttribute) { if (el.getAttribute('data-fold')) return { fold: el.getAttribute('data-fold') }; if (el.getAttribute('data-id')) return { id: el.getAttribute('data-id') }; } el = el.parentNode; }
+    return {};
+  }
+  function personAt(w, not) {
+    var best = null; ch.people.forEach(function (p) { var q = pos[p.id]; if (q && p.id !== not && Math.abs(w.x - q.x) <= CW / 2 && Math.abs(w.y - q.y) <= CH / 2) best = p; }); return best;
+  }
+  cv.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); cv.focus({ preventScroll: true });
+    try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(pts);
+    if (ids.length === 2) { var a = pts[ids[0]], b = pts[ids[1]]; drag = { pinch: true, d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, k: view.k, vx: view.x, vy: view.y }; ghost = null; return; }
+    var h = hitAt(e.clientX, e.clientY);
+    if (h.fold) { var p = byId(h.fold); snapUndo(); p.collapsed = !p.collapsed; changed(); drag = null; return; }
+    if (h.id) { if (sel !== h.id) { sel = h.id; drawNow(); panel(); } drag = { id: h.id, sx: e.clientX, sy: e.clientY, moved: false }; return; }
+    drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false };
+  });
+  var ghost = null;
+  cv.addEventListener('pointermove', function (e) {
+    if (!pts[e.pointerId]) return; pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (!drag) return;
+    if (drag.pinch) {
+      var ids = Object.keys(pts); if (ids.length < 2) return;
+      var a = pts[ids[0]], b = pts[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, r = cv.getBoundingClientRect(), k = Math.min(3, Math.max(0.08, drag.k * d / drag.d));
+      var wx = (drag.cx - r.left - r.width / 2 - drag.vx) / drag.k, wy = (drag.cy - r.top - r.height / 2 - drag.vy) / drag.k;
+      view.k = k; view.x = cx - r.left - r.width / 2 - wx * k; view.y = cy - r.top - r.height / 2 - wy * k; drawNow(); return;
+    }
+    var mx = e.clientX - drag.sx, my = e.clientY - drag.sy;
+    if (!drag.moved && Math.hypot(mx, my) < 8) return;
+    drag.moved = true;
+    if (drag.pan) { view.x = drag.vx + mx; view.y = drag.vy + my; drawNow(); return; }
+    // dragging a person: show where they would go
+    var w = toWorld(e.clientX, e.clientY), t = personAt(w, drag.id); hits = {}; if (t) hits[t.id] = 1;
+    drawNow();
+    var q = pos[drag.id]; if (!q) return;
+    world.insertAdjacentHTML('beforeend', '<rect x="' + (w.x - CW / 2) + '" y="' + (w.y - CH / 2) + '" width="' + CW + '" height="' + CH + '" rx="10" fill="#2563eb" opacity=".18" stroke="#2563eb" stroke-dasharray="6 4" pointer-events="none"/>');
+  });
+  function up(e) {
+    if (!pts[e.pointerId]) return; delete pts[e.pointerId];
+    if (!drag) return;
+    if (drag.pinch) { if (!Object.keys(pts).length) drag = null; return; }
+    if (drag.id && drag.moved) {
+      hits = {};
+      var w = toWorld(e.clientX, e.clientY), t = personAt(w, drag.id), p = byId(drag.id);
+      if (t && p && e.type === 'pointerup') {
+        var below = {}; (function mark(id) { (kids[id] || []).forEach(function (k) { below[k.id] = 1; mark(k.id); }); })(p.id);
+        if (below[t.id]) say('bad', p.name + ' cannot report to ' + t.name + ', who is in their own team.');
+        else if (p.mgr === t.id) say('', p.name + ' already reports to ' + t.name + '.');
+        else { snapUndo(); p.mgr = t.id; t.collapsed = false; changed(); say('ok', p.name + ' now reports to ' + t.name + '. Undo puts them back.'); }
+      }
+      drawNow();
+    }
+    if (drag.id && !drag.moved && e.type === 'pointerup') {
+      var now = Date.now();
+      if (lastTap.id === drag.id && now - lastTap.t < 420) { lastTap = {}; setTimeout(function () { $('fName').focus(); $('fName').select(); }, 30); }
+      else lastTap = { id: drag.id, t: now };
+    }
+    if (drag.pan && !drag.moved && e.type === 'pointerup' && sel) { sel = null; drawNow(); panel(); }
+    drag = null;
+  }
+  var lastTap = {};
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015) * (e.ctrlKey ? 4 : 1)), e.clientX, e.clientY); }, { passive: false });
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  cv.addEventListener('keydown', function (e) {
+    var mod = e.ctrlKey || e.metaKey;
+    if (mod && /^[zZ]$/.test(e.key)) { e.preventDefault(); e.shiftKey ? restore(redoS, undoS) : restore(undoS, redoS); }
+    else if (mod && /^[yY]$/.test(e.key)) { e.preventDefault(); restore(redoS, undoS); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); $('aDel').click(); }
+    else if ((e.key === 'Enter' || e.key === 'F2') && sel) { e.preventDefault(); $('fName').focus(); $('fName').select(); }
+    else if (e.key === 'Tab' && sel && !e.shiftKey) { e.preventDefault(); add(sel, null); }
+    else if (e.key === 'Escape') { sel = null; drawNow(); panel(); }
+    else if (e.key === '+' || e.key === '=') zoomAt(1.2); else if (e.key === '-') zoomAt(1 / 1.2);
+  });
+  document.addEventListener('keydown', function (e) {
+    var mod = e.ctrlKey || e.metaKey;
+    if (mod && /^[zZyY]$/.test(e.key) && $('pForm').contains(document.activeElement)) { e.preventDefault(); $('fName').blur(); /^[yY]$/.test(e.key) || e.shiftKey ? restore(redoS, undoS) : restore(undoS, redoS); }
+  });
+  $('fName').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); cv.focus({ preventScroll: true }); } });
+
+  // ---------- toolbar ----------
+  $('undo').addEventListener('click', function () { restore(undoS, redoS); });
+  $('redo').addEventListener('click', function () { restore(redoS, undoS); });
+  $('zin').addEventListener('click', function () { zoomAt(1.25); });
+  $('zout').addEventListener('click', function () { zoomAt(1 / 1.25); });
+  $('zfit').addEventListener('click', fit);
+  function savePrefs() { try { localStorage.setItem(KEY + '-prefs', JSON.stringify({ dir: $('dir').value, stack: $('stack').checked })); } catch (e) {} }
+  $('dir').addEventListener('change', function () { savePrefs(); changed(true); fit(); });
+  $('stack').addEventListener('change', function () { savePrefs(); changed(true); fit(); });
+  $('expandAll').addEventListener('click', function () { if (!ch.people.some(function (p) { return p.collapsed; })) { say('', 'Every team is already open.'); return; } snapUndo(); ch.people.forEach(function (p) { delete p.collapsed; }); changed(); fit(); });
+  $('find').addEventListener('input', function () {
+    var q = $('find').value.trim().toLowerCase(); hits = {};
+    if (!q) { drawNow(); return; }
+    var found = ch.people.filter(function (p) { return (p.name + ' ' + p.role + ' ' + p.dept).toLowerCase().indexOf(q) >= 0; });
+    found.forEach(function (p) { hits[p.id] = 1; var m = byId(p.mgr), guard = 0; while (m && guard++ < 500) { if (m.collapsed) { m.collapsed = false; } m = byId(m.mgr); } });
+    layout(); drawNow();
+    if (found.length) { sel = found[0].id; panel(); drawNow(); reveal(found[0].id); say('', found.length + (found.length === 1 ? ' match' : ' matches') + ', shown in orange.'); }
+    else say('', 'Nobody matches "' + $('find').value.trim() + '".');
+  });
+
+  // ---------- lists: paste from a spreadsheet, CSV ----------
+  function parseCsv(t) {
+    t = String(t).replace(/^﻿/, '');
+    var first = t.split(/\r?\n/)[0] || '', sep = (first.match(/\t/g) || []).length ? '\t' : (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
+    var rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < t.length; i++) {
+      var c = t[i];
+      if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+      else if (c === '"' && !cur) q = true;
+      else if (c === sep) { row.push(cur); cur = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += c;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    return rows.map(function (r) { return r.map(function (x) { return x.trim().replace(/^'(?=[=+@-])/, ''); }); }).filter(function (r) { return r.some(function (x) { return x; }); });
+  }
+  function fromRows(rows) {
+    if (!rows.length) throw new Error('No people found. Put one person per line.');
+    var h = rows[0].map(function (x) { return x.toLowerCase(); }), col = { name: 0, role: 1, mgr: 2, dept: 3, id: -1, mid: -1 }, hasHead = false;
+    function find(re) { for (var i = 0; i < h.length; i++) if (re.test(h[i])) return i; return -1; }
+    var cn = find(/^(full ?)?name$|^person$|^employee( name)?$|^nombre$|^nom$/), cr = find(/role|title|position|job|cargo|poste/), cm = find(/manager|reports? to|boss|supervisor|parent|lead$/), cd = find(/dep(t|artment)|team|division|unit|group|area/), ci = find(/^(employee )?id$/), cmi = find(/manager ?id|reports? to ?id|parent ?id/);
+    if (cn >= 0 || (cr >= 0 && cm >= 0)) { hasHead = true; col = { name: cn >= 0 ? cn : 0, role: cr, mgr: cmi >= 0 && cmi === cm ? -1 : cm, dept: cd, id: ci, mid: cmi }; }
+    var data = hasHead ? rows.slice(1) : rows;
+    if (data.length > 5000) throw new Error('That list has more than 5,000 people, which is too many for one chart in a browser.');
+    var people = [], byName = {}, byExt = {};
+    data.forEach(function (r) {
+      var name = (r[col.name] || '').slice(0, 80); if (!name) return;
+      var p = person(name, col.role >= 0 ? (r[col.role] || '').slice(0, 80) : '', col.dept >= 0 ? (r[col.dept] || '').slice(0, 60) : '', '');
+      p._m = col.mgr >= 0 ? (r[col.mgr] || '').trim() : ''; p._mi = col.mid >= 0 ? (r[col.mid] || '').trim() : '';
+      people.push(p); var k = name.toLowerCase(); if (!byName[k]) byName[k] = p;
+      if (col.id >= 0 && r[col.id]) byExt[String(r[col.id]).trim()] = p;
+    });
+    if (!people.length) throw new Error('No names found. The first column should be the person\'s name.');
+    var missing = [];
+    people.forEach(function (p) {
+      var m = (p._mi && byExt[p._mi]) || (p._m && (byName[p._m.toLowerCase()] || byExt[p._m]));
+      if (m && m !== p) p.mgr = m.id; else if (p._m || p._mi) missing.push(p._m || p._mi);
+      delete p._m; delete p._mi;
+    });
+    return { people: people, missing: missing };
+  }
+  function useRows(rows, what) {
+    var r; try { r = fromRows(rows); } catch (e) { say('bad', e.message); return; }
+    snapUndo(); ch.people = r.people; sel = null; changed(); fit();
+    var top = r.people.filter(function (p) { return !p.mgr; }).length;
+    say(r.missing.length ? 'bad' : 'ok', 'Made the chart from ' + what + ': ' + r.people.length + ' people, ' + top + ' at the top.' + (r.missing.length ? ' These managers were not found in the list, so their reports are at the top: ' + r.missing.slice(0, 5).join(', ') + (r.missing.length > 5 ? '…' : '') + '.' : '') + ' Undo brings back the old chart.');
+  }
+  $('build').addEventListener('click', function () {
+    var t = $('src').value; if (!t.trim()) { say('bad', 'Paste or type a list first: Name, Role, Manager, Department on each line.'); $('src').focus(); return; }
+    if (t.length > 2e6) { say('bad', 'That list is too long.'); return; }
+    useRows(parseCsv(t), 'the list');
+  });
+  function rowsOut() {
+    var seen = {}; ch.people.forEach(function (p) { seen[p.name.toLowerCase()] = (seen[p.name.toLowerCase()] || 0) + 1; });
+    var dup = ch.people.some(function (p) { return seen[p.name.toLowerCase()] > 1; }), num = {}; ch.people.forEach(function (p, i) { num[p.id] = i + 1; });
+    return (dup ? [['ID', 'Name', 'Role', 'Manager ID', 'Department']] : [['Name', 'Role', 'Manager', 'Department']]).concat(ch.people.map(function (p) {
+      var m = byId(p.mgr); return dup ? [String(num[p.id]), p.name, p.role, m ? String(num[m.id]) : '', p.dept] : [p.name, p.role, m ? m.name : '', p.dept];
+    }));
+  }
+  $('toList').addEventListener('click', function () { $('src').value = rowsOut().map(function (r) { return r.join('\t'); }).join('\n'); say('ok', 'The chart is in the box as a list. Edit it and press “Make chart from list”, or copy it into a spreadsheet.'); });
+  function csvCell(v) { v = String(v == null ? '' : v); if (/^[=+@\t\r-]/.test(v)) v = "'" + v; return /[",\r\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  $('csvOut').addEventListener('click', function () { download(new Blob(['﻿' + rowsOut().map(function (r) { return r.map(csvCell).join(','); }).join('\r\n')], { type: 'text/csv' }), fileName('csv')); say('ok', 'Saved a CSV file that opens in Excel, Google Sheets and LibreOffice.'); });
+  $('csvIn').addEventListener('click', function () { $('csvFile').click(); });
+  $('csvFile').addEventListener('change', function () {
+    var f = $('csvFile').files[0]; $('csvFile').value = ''; if (!f) return;
+    if (f.size > 5e6) { say('bad', 'That file is too big (over 5 MB).'); return; }
+    if (/\.(xlsx?|ods|numbers)$/i.test(f.name)) { say('bad', 'That is a spreadsheet file. In your spreadsheet app use “Save as CSV”, or copy the cells and paste them into the box.'); return; }
+    f.text().then(function (t) {
+      if (/[\u0000-\u0008]/.test(t.slice(0, 4000))) throw new Error('bin');
+      useRows(parseCsv(t), '"' + f.name + '"');
+    }).catch(function () { say('bad', '"' + f.name + '" is not a CSV or text file.'); });
+  });
+
+  // ---------- charts ----------
+  function fillCharts() {
+    var s = $('chartSel'); s.innerHTML = '';
+    store.charts.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).forEach(function (c) { var o = document.createElement('option'); o.value = c.id; o.textContent = c.name; s.appendChild(o); });
+    s.value = ch.id;
+  }
+  function openChart(c) { ch = c; store.cur = c.id; sel = null; undoS = []; redoS = []; hits = {}; changed(); fit(); fillCharts(); }
+  $('chartSel').addEventListener('change', function () { var id = $('chartSel').value; openChart(store.charts.filter(function (c) { return c.id === id; })[0]); });
+  $('cNew').addEventListener('click', function () {
+    var name = prompt('Name of the new org chart', 'Untitled org chart'); if (name === null) return;
+    var c = { id: uid(), name: (name.trim() || 'Untitled org chart').slice(0, 80), at: Date.now(), people: [person('Top person', 'Director', '')], colors: {} };
+    store.charts.push(c); openChart(c); sel = c.people[0].id; changed(); $('fName').focus(); $('fName').select();
+    say('ok', 'New chart. Type the name of the top person, then press “+ Report” to add people under them.');
+  });
+  $('cRen').addEventListener('click', function () { var name = prompt('New name for this org chart', ch.name); if (name === null || !name.trim()) return; ch.name = name.trim().slice(0, 80); fillCharts(); save(); });
+  $('cDel').addEventListener('click', function () {
+    if (!confirm('Delete "' + ch.name + '"? This cannot be undone.')) return;
+    store.charts = store.charts.filter(function (c) { return c !== ch; }); if (!store.charts.length) store.charts.push(sample());
+    openChart(store.charts[0]); say('', 'Org chart deleted.');
+  });
+
+  // ---------- export ----------
+  // ---------- export kit: SVG -> PNG / PDF (one page, or split over several readable pages) ----------
+  // sv = { x, y, w, h, inner } in drawing units; inner is the SVG markup of the drawing.
+  function svgOf(sv, vx, vy, vw, vh, pxW, pxH) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' + Math.ceil(pxW || vw) + '" height="' + Math.ceil(pxH || vh) + '" viewBox="' + vx + ' ' + vy + ' ' + vw + ' ' + vh + '">' +
+      '<rect x="' + vx + '" y="' + vy + '" width="' + vw + '" height="' + vh + '" fill="#ffffff"/>' + sv.inner + '</svg>';
+  }
+  function rasterSvg(str, pw, ph) {
+    return new Promise(function (res, rej) {
+      var img = new Image(), url = URL.createObjectURL(new Blob([str], { type: 'image/svg+xml' }));
+      img.onload = function () {
+        var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(pw)); c.height = Math.max(1, Math.round(ph));
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); res(c);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('img')); };
+      img.src = url;
+    });
+  }
+  function pngScale(sv, want) { return Math.max(0.1, Math.min(want, 8000 / Math.max(sv.w, sv.h), Math.sqrt(40e6 / (sv.w * sv.h)))); }
+  function canvasBlob(c) { return new Promise(function (r, j) { c.toBlob(function (b) { b ? r(b) : j(new Error('blob')); }, 'image/png'); }); }
+  function makePng(sv) { var k = pngScale(sv, 3); return rasterSvg(svgOf(sv, sv.x, sv.y, sv.w, sv.h, sv.w * k, sv.h * k), sv.w * k, sv.h * k).then(function (c) { return canvasBlob(c).then(function (b) { return { blob: b, w: c.width, h: c.height }; }); }); }
+  function makeSvgFile(sv) { return new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + svgOf(sv, sv.x, sv.y, sv.w, sv.h)], { type: 'image/svg+xml' }); }
+  var PAPER = { a4: [595.28, 841.89], letter: [612, 792], a3: [841.89, 1190.55] };
+  function guessPaper() { try { return /[-_](US|CA|MX|PH|CL|CO|VE|GT|CR|PA|DO|PR|SV|NI|HN)\b/i.test(navigator.language || '') ? 'letter' : 'a4'; } catch (e) { return 'a4'; } }
+  function pdfLib() { if (window.PDFLib) return Promise.resolve(); return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = '../assets/vendor/pdf-lib.min.js'; s.onload = res; s.onerror = function () { s.remove(); rej(new Error('load')); }; document.head.appendChild(s); }); }
+  // mode 'fit' = one page; 'pages' = keep text readable (about 8 pt) and split over as many pages as needed.
+  async function makePdf(sv, paperKey, mode, title, onPct) {
+    await pdfLib();
+    var P = PAPER[paperKey] || PAPER.a4, land = sv.w > sv.h, pw = land ? P[1] : P[0], ph = land ? P[0] : P[1], m = 28, foot = 16;
+    var aw = pw - 2 * m, ah = ph - 2 * m - foot, fitS = Math.min(aw / sv.w, ah / sv.h), s = fitS, READ = 0.6;
+    if (mode === 'pages' && fitS < READ) s = READ;
+    var cols = Math.max(1, Math.ceil(sv.w * s / aw - 0.02)), rows = Math.max(1, Math.ceil(sv.h * s / ah - 0.02));
+    if (cols * rows > 200) { s = Math.max(fitS, Math.sqrt(aw * ah * 200 / (sv.w * sv.h)) * 0.95); cols = Math.ceil(sv.w * s / aw - 0.02); rows = Math.ceil(sv.h * s / ah - 0.02); }
+    var doc = await PDFLib.PDFDocument.create(), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica), n = 0, tiles = [];
+    var tw0 = aw / s, th0 = ah / s;
+    for (var r0 = 0; r0 < rows; r0++) for (var c0 = 0; c0 < cols; c0++) {
+      var tx = sv.x + c0 * tw0, ty = sv.y + r0 * th0;
+      // leave out pages that would be blank
+      if (cols * rows > 1 && sv.boxes && !sv.boxes.some(function (b) { return b.x2 > tx && b.x1 < tx + tw0 && b.y2 > ty && b.y1 < ty + th0; })) continue;
+      tiles.push([r0, c0]);
+    }
+    var total = tiles.length;
+    doc.setTitle(title || 'Chart'); doc.setCreator('GetToolNest');
+    var tw = aw / s, th = ah / s, dpp = Math.min(3, Math.max(1.5, 2.6)); // canvas pixels per PDF point
+    if (cols * rows === 1) { tw = sv.w; th = sv.h; }
+    for (var ti = 0; ti < tiles.length; ti++) {
+      var r = tiles[ti][0], c = tiles[ti][1];
+      var vx = sv.x + c * tw, vy = sv.y + r * th, vw = Math.min(tw, sv.x + sv.w - vx), vh = Math.min(th, sv.y + sv.h - vy);
+      var pxW = vw * s * dpp, pxH = vh * s * dpp, lim = Math.min(1, 7000 / Math.max(pxW, pxH)); pxW *= lim; pxH *= lim;
+      var cv2 = await rasterSvg(svgOf(sv, vx, vy, vw, vh, pxW, pxH), pxW, pxH), bytes = await (await canvasBlob(cv2)).arrayBuffer();
+      var img = await doc.embedPng(bytes), page = doc.addPage([pw, ph]), w = vw * s, h = vh * s;
+      var ox = total === 1 ? (pw - w) / 2 : m, oy = total === 1 ? (ph - h) / 2 + foot / 2 : ph - m - h;
+      page.drawImage(img, { x: ox, y: oy, width: w, height: h });
+      if (total > 1) {
+        var label = 'Page ' + (++n) + ' of ' + total + '  ·  row ' + (r + 1) + ' of ' + rows + ', column ' + (c + 1) + ' of ' + cols;
+        page.drawText(label, { x: m, y: m / 2 + 2, size: 8, font: font, color: PDFLib.rgb(0.45, 0.48, 0.55) });
+        page.drawRectangle({ x: ox, y: oy, width: w, height: h, borderColor: PDFLib.rgb(0.85, 0.87, 0.9), borderWidth: 0.5 });
+      }
+      if (onPct) onPct((ti + 1) / total);
+    }
+    var out = await doc.save();
+    return { bytes: out, pages: total, land: land };
+  }
+  function fileName(ext) { return ((ch.name || 'org-chart').replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 60) || 'org-chart') + '.' + ext; }
+  function drawing() {
+    layout(); var b = bounds(), pad = 24, boxes = [];
+    ch.people.forEach(function (p) { var q = pos[p.id]; if (!q) return; boxes.push({ x1: q.x - CW / 2, x2: q.x + CW / 2 + 14, y1: q.y - CH / 2, y2: q.y + CH / 2 + 14 });
+      var ks = (p.collapsed ? [] : kids[p.id] || []).map(function (k) { return pos[k.id]; }).filter(Boolean);
+      if (ks.length) { var xs = ks.map(function (r) { return r.x; }).concat([q.x]), ys = ks.map(function (r) { return r.y; }).concat([q.y]); boxes.push({ x1: Math.min.apply(null, xs) - CW / 2, x2: Math.max.apply(null, xs) + CW / 2, y1: Math.min.apply(null, ys), y2: Math.max.apply(null, ys) }); } });
+    return { x: b.x1 - pad, y: b.y1 - pad, w: b.x2 - b.x1 + pad * 2, h: b.y2 - b.y1 + pad * 2, inner: render({ plain: true }), boxes: boxes };
+  }
+  function download(blob, name) { var a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000); }
+  function need() { if (!ch.people.length) { say('bad', 'The chart is empty. Add a person first.'); return false; } return true; }
+  $('paper').value = guessPaper();
+  $('png').addEventListener('click', function () {
+    if (!need()) return; say('', 'Making the image…');
+    makePng(drawing()).then(function (r) { download(r.blob, fileName('png')); say('ok', 'Saved a ' + r.w + ' × ' + r.h + ' px PNG · ' + fmtBytes(r.blob.size)); })
+      .catch(function () { say('bad', 'Your browser could not make the image. Try the SVG or PDF download, or fold some teams.'); });
+  });
+  $('svg').addEventListener('click', function () { if (!need()) return; download(makeSvgFile(drawing()), fileName('svg')); say('ok', 'Saved an SVG. It stays sharp at any size and opens in browsers, Inkscape, Illustrator and Office.'); });
+  $('pdf').addEventListener('click', function () {
+    if (!need()) return;
+    var btn = $('pdf'); btn.disabled = true; say('', 'Making the PDF…');
+    makePdf(drawing(), $('paper').value, $('pages').value, ch.name, function (p) { say('', 'Making the PDF… ' + Math.round(p * 100) + '%'); }).then(function (r) {
+      download(new Blob([r.bytes], { type: 'application/pdf' }), fileName('pdf'));
+      say('ok', 'Saved a ' + (r.pages === 1 ? 'one-page' : r.pages + '-page') + ' PDF (' + (r.land ? 'landscape' : 'portrait') + ') · ' + fmtBytes(r.bytes.length) + (r.pages > 1 ? '. Each page says its row and column, so you can tape them together.' : ''));
+    }).catch(function () { say('bad', 'Could not make the PDF. Reload the page and try again.'); }).then(function () { btn.disabled = false; });
+  });
+  $('json').addEventListener('click', function () {
+    download(new Blob([JSON.stringify({ app: 'GetToolNest Org Chart', version: 1, name: ch.name, colors: ch.colors, people: ch.people }, null, 2)], { type: 'application/json' }), fileName('json'));
+    say('ok', 'Saved the chart (with photos) as JSON. Import it here any time to keep editing.');
+  });
+  $('imp').addEventListener('click', function () { $('impFile').click(); });
+  function clean(d) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.people)) throw new Error('bad');
+    var seen = {}, people = d.people.slice(0, 5000).map(function (p) {
+      if (!p || typeof p !== 'object') throw new Error('bad');
+      var id = String(p.id || uid()).slice(0, 40); if (seen[id]) id = uid(); seen[id] = 1;
+      var o = { id: id, name: String(p.name == null ? 'No name' : p.name).slice(0, 80), role: String(p.role || '').slice(0, 80), dept: String(p.dept || '').slice(0, 60), mgr: String(p.mgr || '').slice(0, 40) };
+      if (typeof p.photo === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(p.photo) && p.photo.length < 400000) o.photo = p.photo;
+      if (p.collapsed) o.collapsed = true; return o;
+    });
+    var colors = {}; if (d.colors && typeof d.colors === 'object') Object.keys(d.colors).slice(0, 500).forEach(function (k) { if (/^#[0-9a-f]{6}$/i.test(d.colors[k])) colors[String(k).slice(0, 60)] = d.colors[k]; });
+    return { id: typeof d.id === 'string' ? d.id.slice(0, 40) : uid(), name: String(d.name || 'Imported org chart').slice(0, 80), at: +d.at || Date.now(), people: people, colors: colors };
+  }
+  $('impFile').addEventListener('change', function () {
+    var f = $('impFile').files[0]; $('impFile').value = ''; if (!f) return;
+    if (f.size > 30e6) { say('bad', 'That file is too big to be an org chart.'); return; }
+    f.text().then(function (t) { var c = clean(JSON.parse(t)); c.id = uid(); if (!c.people.length) throw new Error('empty'); store.charts.push(c); openChart(c); say('ok', 'Imported "' + c.name + '" with ' + c.people.length + ' people.'); })
+      .catch(function () { say('bad', 'That file is not an org chart JSON file. Use a file made with Export JSON, or import a CSV list instead.'); });
+  });
+
+  // ---------- start ----------
+  try { var pr = JSON.parse(localStorage.getItem(KEY + '-prefs')); if (pr) { if (/^(TB|LR)$/.test(pr.dir)) $('dir').value = pr.dir; if (typeof pr.stack === 'boolean') $('stack').checked = pr.stack; } } catch (e) {}
+  load(); fillCharts(); changed(); requestAnimationFrame(fit);
+  if (window.ResizeObserver) new ResizeObserver(function () { drawNow(); }).observe(stage); else window.addEventListener('resize', drawNow);
+  window.addEventListener('storage', function (e) { if (e.key === KEY) { load(); fillCharts(); sel = null; changed(true); } });
+})();
+</script>

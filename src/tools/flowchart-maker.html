@@ -1,0 +1,828 @@
+<style>
+.fcm-charts { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 12px; }
+.fcm-charts > div { flex: 1 1 220px; min-width: 0; }
+.fcm-charts select { width: 100%; }
+.fcm-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.fcm-bar .btn { min-height: 40px; padding: 6px 12px; font-size: 14.5px; }
+.fcm-bar .sep { width: 1px; height: 28px; background: var(--line); margin: 0 4px; }
+.fcm-pal { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.fcm-pal button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: 600 14px/1 inherit; font-family: inherit; cursor: grab; touch-action: none; }
+.fcm-pal button:hover { border-color: var(--accent); }
+.fcm-pal svg { width: 30px; height: 20px; flex: none; }
+.fcm-props { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 44px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; background: var(--bg); }
+.fcm-props label { margin: 0; font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.fcm-props select, .fcm-props input[type=text] { min-height: 36px; padding: 4px 8px; font-size: 14px; width: auto; max-width: 100%; }
+.fcm-props .btn { min-height: 36px; padding: 4px 10px; font-size: 14px; }
+.fcm-sw { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(0,0,0,.15); cursor: pointer; padding: 0; }
+.fcm-sw[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
+.fcm-stage { position: relative; height: min(70vh, 660px); min-height: 380px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fbfcfe; background-image: radial-gradient(#d5dbe5 1px, transparent 1px); background-size: 20px 20px; }
+@media (max-width: 600px) { .fcm-stage { height: 62vh; min-height: 340px; } }
+.fcm-stage > svg { display: block; width: 100%; height: 100%; touch-action: none; outline: none; user-select: none; -webkit-user-select: none; cursor: default; }
+.fcm-stage > svg:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
+.fcm-zoom { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+.fcm-zoom button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: #1f2430; font: 600 18px/1 inherit; font-family: inherit; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.fcm-mode { position: absolute; left: 10px; top: 10px; background: #1f2430; color: #fff; font-size: 13px; padding: 6px 10px; border-radius: 8px; pointer-events: none; }
+.fcm-ed { position: absolute; z-index: 3; resize: none; border: 2px solid var(--accent); border-radius: 8px; padding: 4px 8px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; text-align: center; background: #fff; color: #1f2430; box-shadow: 0 4px 16px rgba(0,0,0,.2); line-height: 1.25; }
+.fcm-hint { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }
+.fcm-text { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 14px 0; }
+.fcm-text summary { font-weight: 700; cursor: pointer; }
+.fcm-text textarea { width: 100%; min-height: 190px; font-family: var(--mono); font-size: 14px; }
+.fcm-text pre { font-size: 13px; background: var(--bg); padding: 8px 10px; border-radius: 8px; overflow-x: auto; white-space: pre; margin: 6px 0; }
+</style>
+<div class="fcm-charts">
+  <div><label for="chartSel">Your flowcharts (saved in this browser)</label><select id="chartSel" data-nomemo></select></div>
+  <button class="btn ghost" id="cNew" type="button">New</button>
+  <button class="btn ghost" id="cRen" type="button">Rename</button>
+  <button class="btn ghost danger" id="cDel" type="button">Delete</button>
+</div>
+<div class="fcm-pal" id="pal" aria-label="Shapes: click to add, or drag onto the chart"></div>
+<div class="fcm-bar" role="toolbar" aria-label="Flowchart tools">
+  <button class="btn ghost" id="connect" type="button" aria-pressed="false" title="Tap one shape, then another, to join them">Connect</button>
+  <button class="btn ghost" id="edit" type="button" title="Edit text (Enter or double-click)">Edit text</button>
+  <button class="btn ghost" id="dup" type="button" title="Duplicate (Ctrl+D)">Duplicate</button>
+  <button class="btn ghost danger" id="del" type="button" title="Delete (Delete key)">Delete</button>
+  <span class="sep"></span>
+  <button class="btn ghost" id="undo" type="button" title="Undo (Ctrl+Z)">Undo</button>
+  <button class="btn ghost" id="redo" type="button" title="Redo (Ctrl+Y)">Redo</button>
+  <span class="sep"></span>
+  <button class="btn ghost" id="tidy" type="button" title="Arrange all shapes in layers">Auto layout</button>
+  <select id="dir" aria-label="Layout direction" style="width:auto;min-height:40px"><option value="TB">Top to bottom</option><option value="LR">Left to right</option></select>
+  <label class="btn ghost" style="gap:6px;font-weight:600"><input type="checkbox" id="snap" checked style="width:18px;height:18px;margin:0"> Snap to grid</label>
+</div>
+<div class="fcm-stage" id="stage">
+  <svg id="cv" tabindex="0" role="application" aria-label="Flowchart canvas. Select a shape and press Enter to edit its text, Delete to remove it, arrow keys to move it." xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg>
+  <div class="fcm-mode" id="modeTip" hidden></div>
+  <div class="fcm-zoom">
+    <button type="button" id="zin" aria-label="Zoom in">+</button>
+    <button type="button" id="zout" aria-label="Zoom out">−</button>
+    <button type="button" id="zfit" aria-label="Fit the whole chart" style="font-size:13px">Fit</button>
+  </div>
+</div>
+<div class="fcm-props" id="props" aria-live="polite"></div>
+<p class="fcm-hint">Drag shapes to move them. Select a shape and drag one of its blue dots onto another shape to draw an arrow. Double-click (double-tap) a shape or arrow to type. Drag the background to pan, wheel or pinch to zoom.</p>
+<details class="fcm-text" id="textBox">
+  <summary>Make a flowchart from text</summary>
+  <p class="fcm-hint" style="margin-top:8px">Write one step per line. A line ending in <b>?</b> is a decision: put its branches underneath, indented, starting with the answer and a colon. Or write arrows like <code>A -&gt; B</code> and <code>A -&gt; B : label</code>. Start/End lines become rounded shapes, and lines starting with Input, Read, Enter, Output, Print or Show become input/output shapes.</p>
+  <pre>Start
+Get the order
+Is it in stock?
+  Yes: Pack the order
+    Send it
+  No: Order more stock
+End</pre>
+  <textarea id="src" aria-label="Flowchart text" data-nomemo spellcheck="false" placeholder="Start&#10;Boil water&#10;Is it boiling?&#10;  No: Wait a minute&#10;  Yes: Pour into the cup&#10;End"></textarea>
+  <div class="btns"><button class="btn" id="build" type="button">Make flowchart</button><button class="btn ghost" id="toText" type="button">Copy chart as text</button></div>
+</details>
+<div class="fields" style="margin-top:14px">
+  <div><label for="paper">PDF paper size</label><select id="paper"><option value="a4">A4</option><option value="letter">US Letter</option><option value="a3">A3</option></select></div>
+  <div><label for="pages">PDF size</label><select id="pages"><option value="pages">Readable (more pages if needed)</option><option value="fit">Everything on one page</option></select></div>
+</div>
+<div class="btns">
+  <button class="btn" id="png" type="button">Download PNG</button>
+  <button class="btn ghost" id="svg" type="button">Download SVG</button>
+  <button class="btn ghost" id="pdf" type="button">Download PDF</button>
+  <button class="btn ghost" id="json" type="button">Export JSON</button>
+  <button class="btn ghost" id="imp" type="button">Import JSON</button>
+  <input type="file" id="impFile" accept="application/json,.json" hidden data-nomemo>
+</div>
+<p class="msg" id="msg" aria-live="polite"></p>
+<script>
+(function () {
+  var KEY = 'gtn-flowchart-maker', FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif', FS = 14, LH = 18, GRID = 10;
+  var NS = 'http://www.w3.org/2000/svg';
+  var COLORS = ['#e0ecff', '#dcfce7', '#fef3c7', '#fee2e2', '#ede9fe', '#cffafe', '#fce7f3', '#f1f5f9', '#ffffff'];
+  var STROKE = { '#e0ecff': '#3b6fd8', '#dcfce7': '#16a34a', '#fef3c7': '#d97706', '#fee2e2': '#dc2626', '#ede9fe': '#7c3aed', '#cffafe': '#0891b2', '#fce7f3': '#db2777', '#f1f5f9': '#64748b', '#ffffff': '#334155', '#fff7c2': '#b59b00' };
+  var TYPES = {
+    term: { name: 'Start / End', w: 140, h: 54, color: '#dcfce7', text: 'Start' },
+    process: { name: 'Process', w: 160, h: 64, color: '#e0ecff', text: 'Step' },
+    decision: { name: 'Decision', w: 170, h: 100, color: '#fef3c7', text: 'Question?' },
+    io: { name: 'Input / Output', w: 170, h: 64, color: '#cffafe', text: 'Input or output' },
+    note: { name: 'Note', w: 160, h: 70, color: '#fff7c2', text: 'Note' }
+  };
+  var cv = $('cv'), world = $('world'), stage = $('stage'), meas = document.createElement('canvas').getContext('2d');
+  var store, ch, sel = null, view = { x: 0, y: 0, k: 1 }, undoS = [], redoS = [], editor = null, connectMode = false, connectFrom = null, link = null;
+
+  function say(cls, t) { $('msg').className = 'msg ' + (cls || ''); $('msg').textContent = t || ''; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function uid() { return Math.random().toString(36).slice(2, 10); }
+  function mkNode(type, x, y, text) { var t = TYPES[type]; return { id: uid(), type: type, x: x, y: y, w: t.w, h: t.h, text: text != null ? text : t.text, color: t.color }; }
+  function sample() {
+    var a = mkNode('term', 0, 0, 'Start'), b = mkNode('process', 0, 110, 'Get the order'), c = mkNode('decision', 0, 240, 'Is it in stock?'),
+      d = mkNode('process', 0, 380, 'Pack and send it'), e = mkNode('process', 240, 240, 'Order more stock'), f = mkNode('term', 0, 490, 'End'), n = mkNode('note', -250, 240, 'Check stock every morning');
+    f.color = '#fee2e2';
+    return { id: uid(), name: 'My first flowchart', at: Date.now(), nodes: [a, b, c, d, e, f, n], edges: [ed(a, b), ed(b, c), ed(c, d, 'Yes'), ed(c, e, 'No'), ed(e, c), ed(d, f)] };
+  }
+  function ed(a, b, label) { return { id: uid(), from: a.id, to: b.id, label: label || '' }; }
+  function load() {
+    try { store = JSON.parse(localStorage.getItem(KEY)); } catch (e) { store = null; }
+    if (!store || !Array.isArray(store.charts) || !store.charts.length) { var s = sample(); store = { cur: s.id, charts: [s] }; }
+    store.charts = store.charts.map(function (c) { try { return clean(c); } catch (e) { return null; } }).filter(Boolean);
+    if (!store.charts.length) store.charts.push(sample());
+    ch = store.charts.filter(function (c) { return c.id === store.cur; })[0] || store.charts[0];
+  }
+  var saveT = 0;
+  function save() {
+    clearTimeout(saveT);
+    saveT = setTimeout(function () {
+      ch.at = Date.now(); store.cur = ch.id;
+      try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { say('bad', 'Could not save: this browser\'s storage is full or turned off. Export JSON to keep a copy.'); }
+    }, 200);
+  }
+  function byId(id) { for (var i = 0; i < ch.nodes.length; i++) if (ch.nodes[i].id === id) return ch.nodes[i]; return null; }
+  function edgeById(id) { for (var i = 0; i < ch.edges.length; i++) if (ch.edges[i].id === id) return ch.edges[i]; return null; }
+
+  // ---------- undo ----------
+  function snapUndo() { undoS.push(JSON.stringify({ n: ch.nodes, e: ch.edges })); if (undoS.length > 200) undoS.shift(); redoS = []; }
+  function restore(from, to) {
+    if (!from.length) return;
+    to.push(JSON.stringify({ n: ch.nodes, e: ch.edges }));
+    var s = JSON.parse(from.pop()); ch.nodes = s.n; ch.edges = s.e;
+    if (sel && !(sel.k === 'n' ? byId(sel.id) : edgeById(sel.id))) sel = null;
+    changed();
+  }
+
+  // ---------- geometry ----------
+  function wrap(text, maxW) {
+    meas.font = FS + 'px ' + FONT;
+    var out = [];
+    String(text || '').split('\n').forEach(function (para) {
+      var line = '';
+      para.split(' ').forEach(function (w) {
+        while (meas.measureText(w).width > maxW && w.length > 1) {
+          var cut = w.length - 1; while (cut > 1 && meas.measureText(w.slice(0, cut)).width > maxW) cut--;
+          if (line) { out.push(line); line = ''; }
+          out.push(w.slice(0, cut)); w = w.slice(cut);
+        }
+        var t = line ? line + ' ' + w : w;
+        if (line && meas.measureText(t).width > maxW) { out.push(line); line = w; } else line = t;
+      });
+      out.push(line);
+    });
+    return out;
+  }
+  function textBox(n) { return n.type === 'decision' ? n.w * 0.62 : n.type === 'io' ? n.w - n.h * 0.5 - 16 : n.type === 'term' ? n.w - n.h * 0.6 : n.w - 20; }
+  function fitNode(n) { // grow the shape so its text always fits
+    var lines = wrap(n.text, Math.max(30, textBox(n))), need = lines.length * LH + (n.type === 'decision' ? 50 : 20);
+    if (n.type === 'decision') need = Math.max(need, lines.length * LH * 2 + 20);
+    n._lines = lines; n._h = Math.max(n.h, need);
+  }
+  function H(n) { return n._h || n.h; }
+  function port(n, side) {
+    var h = H(n), sk = n.type === 'io' ? h * 0.25 / 2 : 0;
+    if (side === 'top') return { x: n.x, y: n.y - h / 2, dx: 0, dy: -1 };
+    if (side === 'bottom') return { x: n.x, y: n.y + h / 2, dx: 0, dy: 1 };
+    if (side === 'left') return { x: n.x - n.w / 2 + sk, y: n.y, dx: -1, dy: 0 };
+    return { x: n.x + n.w / 2 - sk, y: n.y, dx: 1, dy: 0 };
+  }
+  function pickSides(a, b) {
+    var ha = H(a), hb = H(b), dx = b.x - a.x, dy = b.y - a.y, overlapX = Math.abs(dx) < (a.w + b.w) / 2 - 10;
+    if (dy > 0 && b.y - hb / 2 >= a.y + ha / 2 + 16 && (overlapX || Math.abs(dy) > Math.abs(dx) * 0.6)) return ['bottom', 'top'];
+    if (dy < 0 && overlapX) return dx >= 0 ? ['right', 'right'] : ['left', 'left'];
+    if (dy < 0 && a.y - ha / 2 >= b.y + hb / 2 + 16 && Math.abs(dy) > Math.abs(dx) * 1.5) return ['top', 'bottom'];
+    return dx >= 0 ? ['right', 'left'] : ['left', 'right'];
+  }
+  function route(e) {
+    var a = byId(e.from), b = byId(e.to); if (!a || !b) return null;
+    var s = pickSides(a, b);
+    // a second arrow going back between the same two shapes takes a different path, so the two do not overlap
+    var rev = ch.edges.filter(function (o) { return o.from === e.to && o.to === e.from && ch.edges.indexOf(o) < ch.edges.indexOf(e); })[0];
+    if (rev && !e.fs && !e.ts) { var f = rev.fs || rev.ts ? [rev.fs, rev.ts] : pickSides(b, a); if (f[0] === s[1] && f[1] === s[0]) s = s[0] === 'top' || s[0] === 'bottom' ? ['right', 'right'] : ['top', 'top']; }
+    var p1 = port(a, e.fs || s[0]), p2 = port(b, e.ts || s[1]);
+    var G = 22, s1 = { x: p1.x + p1.dx * G, y: p1.y + p1.dy * G }, s2 = { x: p2.x + p2.dx * G, y: p2.y + p2.dy * G }, pts;
+    var v1 = p1.dx === 0, v2 = p2.dx === 0;
+    if (!v1 && !v2) {
+      if (p1.dx === p2.dx) { var x = p1.dx > 0 ? Math.max(s1.x, s2.x) : Math.min(s1.x, s2.x); pts = [p1, { x: x, y: p1.y }, { x: x, y: p2.y }, p2]; }
+      else if ((s2.x - s1.x) * p1.dx >= 0) { var mx = (p1.x + p2.x) / 2; pts = [p1, { x: mx, y: p1.y }, { x: mx, y: p2.y }, p2]; }
+      else { var my = (p1.y + p2.y) / 2; pts = [p1, s1, { x: s1.x, y: my }, { x: s2.x, y: my }, s2, p2]; }
+    } else if (v1 && v2) {
+      if (p1.dy === p2.dy) { var y = p1.dy > 0 ? Math.max(s1.y, s2.y) : Math.min(s1.y, s2.y); pts = [p1, { x: p1.x, y: y }, { x: p2.x, y: y }, p2]; }
+      else if ((s2.y - s1.y) * p1.dy >= 0) { var my2 = (p1.y + p2.y) / 2; pts = [p1, { x: p1.x, y: my2 }, { x: p2.x, y: my2 }, p2]; }
+      else { var mx2 = (p1.x + p2.x) / 2; pts = [p1, s1, { x: mx2, y: s1.y }, { x: mx2, y: s2.y }, s2, p2]; }
+    } else if (v1) {
+      if ((p2.y - p1.y) * p1.dy > 0 && (p1.x - p2.x) * p2.dx > 0) pts = [p1, { x: p1.x, y: p2.y }, p2];
+      else pts = [p1, s1, { x: s2.x, y: s1.y }, s2, p2];
+    } else {
+      if ((p2.x - p1.x) * p1.dx > 0 && (p1.y - p2.y) * p2.dy > 0) pts = [p1, { x: p2.x, y: p1.y }, p2];
+      else pts = [p1, s1, { x: s1.x, y: s2.y }, s2, p2];
+    }
+    // drop repeated and in-line points
+    var o = [];
+    pts.forEach(function (p) {
+      p = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 };
+      var l = o[o.length - 1]; if (l && Math.abs(l.x - p.x) < 0.5 && Math.abs(l.y - p.y) < 0.5) return;
+      if (o.length >= 2) { var q = o[o.length - 2]; if ((Math.abs(q.x - l.x) < 0.5 && Math.abs(l.x - p.x) < 0.5) || (Math.abs(q.y - l.y) < 0.5 && Math.abs(l.y - p.y) < 0.5)) o.pop(); }
+      o.push(p);
+    });
+    return o;
+  }
+  function midPoint(pts) {
+    var L = 0, i; for (i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    var h = L / 2; for (i = 1; i < pts.length; i++) { var d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); if (h <= d) { var t = d ? h / d : 0; return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t }; } h -= d; }
+    return pts[0];
+  }
+
+  // ---------- drawing (one SVG renderer for the screen and every export) ----------
+  function shapePath(n) {
+    var w = n.w, h = H(n), x = n.x - w / 2, y = n.y - h / 2;
+    if (n.type === 'term') { var r = Math.min(h / 2, w / 2); return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + r + '"/>'; }
+    if (n.type === 'decision') return '<path d="M' + n.x + ' ' + y + 'L' + (x + w) + ' ' + n.y + 'L' + n.x + ' ' + (y + h) + 'L' + x + ' ' + n.y + 'Z"/>';
+    if (n.type === 'io') { var s = h * 0.25; return '<path d="M' + (x + s) + ' ' + y + 'L' + (x + w) + ' ' + y + 'L' + (x + w - s) + ' ' + (y + h) + 'L' + x + ' ' + (y + h) + 'Z"/>'; }
+    if (n.type === 'note') { var f = 14; return '<path d="M' + x + ' ' + y + 'L' + (x + w - f) + ' ' + y + 'L' + (x + w) + ' ' + (y + f) + 'L' + (x + w) + ' ' + (y + h) + 'L' + x + ' ' + (y + h) + 'Z"/><path d="M' + (x + w - f) + ' ' + y + 'L' + (x + w - f) + ' ' + (y + f) + 'L' + (x + w) + ' ' + (y + f) + '" fill="none"/>'; }
+    return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6"/>';
+  }
+  function textSvg(lines, cx, cy, color) {
+    var y0 = cy - (lines.length - 1) * LH / 2;
+    return '<text x="' + cx + '" text-anchor="middle" font-family="' + esc(FONT) + '" font-size="' + FS + '" fill="' + color + '">' +
+      lines.map(function (l, i) { return '<tspan x="' + cx + '" y="' + (y0 + i * LH + FS * 0.35).toFixed(1) + '">' + esc(l || ' ') + '</tspan>'; }).join('') + '</text>';
+  }
+  function render(opt) {
+    opt = opt || {};
+    var s = '', edges = '', labels = '';
+    ch.nodes.forEach(fitNode);
+    ch.edges.forEach(function (e) {
+      var pts = route(e); if (!pts || pts.length < 2) return;
+      var d = 'M' + pts.map(function (p) { return p.x + ' ' + p.y; }).join('L'), isSel = !opt.plain && sel && sel.k === 'e' && sel.id === e.id, col = isSel ? '#2563eb' : '#334155';
+      var a = pts[pts.length - 1], b = pts[pts.length - 2], ang = Math.atan2(a.y - b.y, a.x - b.x), L = 11, W = 5.5;
+      var tip = 'M' + a.x + ' ' + a.y + 'L' + (a.x - L * Math.cos(ang) + W * Math.sin(ang)).toFixed(1) + ' ' + (a.y - L * Math.sin(ang) - W * Math.cos(ang)).toFixed(1) + 'L' + (a.x - L * Math.cos(ang) - W * Math.sin(ang)).toFixed(1) + ' ' + (a.y - L * Math.sin(ang) + W * Math.cos(ang)).toFixed(1) + 'Z';
+      var trimmed = pts.slice(); trimmed[trimmed.length - 1] = { x: a.x - (L - 2) * Math.cos(ang), y: a.y - (L - 2) * Math.sin(ang) };
+      var d2 = 'M' + trimmed.map(function (p) { return p.x + ' ' + p.y; }).join('L');
+      if (!opt.plain) edges += '<path d="' + d + '" fill="none" stroke="transparent" stroke-width="16" data-k="e" data-id="' + e.id + '" style="cursor:pointer"/>';
+      edges += '<path d="' + d2 + '" fill="none" stroke="' + col + '" stroke-width="' + (isSel ? 2.6 : 1.8) + '" stroke-linejoin="round"' + (e.dash ? ' stroke-dasharray="6 5"' : '') + ' pointer-events="none"/><path d="' + tip + '" fill="' + col + '" pointer-events="none"/>';
+      if (e.label) {
+        var m = midPoint(pts), ls = wrap(e.label, 140); meas.font = FS + 'px ' + FONT;
+        var tw = Math.max.apply(null, ls.map(function (l) { return meas.measureText(l).width; })) + 12, th = ls.length * LH + 6;
+        labels += '<g' + (opt.plain ? '' : ' data-k="e" data-id="' + e.id + '" style="cursor:pointer"') + '><rect x="' + (m.x - tw / 2).toFixed(1) + '" y="' + (m.y - th / 2).toFixed(1) + '" width="' + tw.toFixed(1) + '" height="' + th + '" rx="5" fill="#ffffff" stroke="' + (isSel ? '#2563eb' : '#cbd5e1') + '"/>' + textSvg(ls, m.x, m.y, '#1f2430') + '</g>';
+      }
+    });
+    var nodes = '';
+    ch.nodes.forEach(function (n) {
+      var stroke = STROKE[n.color] || '#334155', isSel = !opt.plain && sel && sel.k === 'n' && sel.id === n.id, hl = !opt.plain && connectFrom === n.id;
+      nodes += '<g' + (opt.plain ? '' : ' data-k="n" data-id="' + n.id + '" style="cursor:move"') + ' fill="' + esc(n.color) + '" stroke="' + (isSel || hl ? '#2563eb' : stroke) + '" stroke-width="' + (isSel || hl ? 2.6 : 1.6) + '">' + shapePath(n) + '</g>';
+      nodes += '<g pointer-events="none">' + textSvg(n._lines, n.x, n.y, '#1f2430') + '</g>';
+    });
+    s = edges + nodes + labels;
+    if (!opt.plain && sel && sel.k === 'n') {
+      var n = byId(sel.id);
+      if (n) {
+        ['top', 'right', 'bottom', 'left'].forEach(function (sd) { var p = port(n, sd); s += '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (7 / view.k) + '" fill="#2563eb" stroke="#fff" stroke-width="' + 2 / view.k + '" data-k="p" data-id="' + n.id + '" data-side="' + sd + '" style="cursor:crosshair"/>'; });
+        var rx = n.x + n.w / 2, ry = n.y + H(n) / 2;
+        s += '<rect x="' + (rx - 2) + '" y="' + (ry - 2) + '" width="' + 12 / view.k + '" height="' + 12 / view.k + '" fill="#fff" stroke="#2563eb" stroke-width="' + 2 / view.k + '" data-k="r" data-id="' + n.id + '" style="cursor:nwse-resize"/>';
+      }
+    }
+    if (!opt.plain && link) s += '<path d="M' + link.x1 + ' ' + link.y1 + 'L' + link.x2 + ' ' + link.y2 + '" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 4" fill="none" pointer-events="none"/>';
+    return s;
+  }
+  function bounds() {
+    var b = { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity };
+    ch.nodes.forEach(function (n) { fitNode(n); b.x1 = Math.min(b.x1, n.x - n.w / 2); b.x2 = Math.max(b.x2, n.x + n.w / 2); b.y1 = Math.min(b.y1, n.y - H(n) / 2); b.y2 = Math.max(b.y2, n.y + H(n) / 2); });
+    ch.edges.forEach(function (e) { var p = route(e); if (p) p.forEach(function (q) { b.x1 = Math.min(b.x1, q.x - 10); b.x2 = Math.max(b.x2, q.x + 10); b.y1 = Math.min(b.y1, q.y - 10); b.y2 = Math.max(b.y2, q.y + 10); }); });
+    if (!isFinite(b.x1)) b = { x1: -100, y1: -60, x2: 100, y2: 60 };
+    return b;
+  }
+  var rafD = 0;
+  function draw() { cancelAnimationFrame(rafD); rafD = requestAnimationFrame(drawNow); }
+  function drawNow() {
+    var r = cv.getBoundingClientRect();
+    world.setAttribute('transform', 'translate(' + (r.width / 2 + view.x) + ' ' + (r.height / 2 + view.y) + ') scale(' + view.k + ')');
+    world.innerHTML = render();
+    stage.style.backgroundSize = (20 * view.k) + 'px ' + (20 * view.k) + 'px';
+    stage.style.backgroundPosition = (r.width / 2 + view.x) + 'px ' + (r.height / 2 + view.y) + 'px';
+    if (editor) placeEditor();
+  }
+  function changed(noSave) { drawNow(); buttons(); props(); if (!noSave) save(); }
+  function buttons() {
+    var has = !!sel;
+    $('del').disabled = !has; $('edit').disabled = !has; $('dup').disabled = !(sel && sel.k === 'n');
+    $('undo').disabled = !undoS.length; $('redo').disabled = !redoS.length;
+    $('connect').setAttribute('aria-pressed', String(connectMode));
+    $('modeTip').hidden = !connectMode; $('modeTip').textContent = connectFrom ? 'Now tap the shape to connect to' : 'Tap the shape the arrow starts from';
+  }
+
+  // ---------- properties bar ----------
+  function props() {
+    var p = $('props');
+    if (!sel) { p.innerHTML = '<span style="color:var(--muted)">' + ch.nodes.length + ' shapes · ' + ch.edges.length + ' arrows. Select a shape or an arrow to change it.</span>'; return; }
+    if (sel.k === 'n') {
+      var n = byId(sel.id); if (!n) { sel = null; return props(); }
+      p.innerHTML = '<label>Shape <select id="pType">' + Object.keys(TYPES).map(function (t) { return '<option value="' + t + '"' + (t === n.type ? ' selected' : '') + '>' + TYPES[t].name + '</option>'; }).join('') + '</select></label>' +
+        '<span style="display:inline-flex;gap:5px;flex-wrap:wrap" role="group" aria-label="Colour">' + COLORS.concat(n.type === 'note' ? ['#fff7c2'] : []).map(function (c) { return '<button type="button" class="fcm-sw" data-c="' + c + '" style="background:' + c + '" aria-label="Colour ' + c + '" aria-pressed="' + (c === n.color) + '"></button>'; }).join('') + '</span>';
+      $('pType').addEventListener('change', function () { snapUndo(); var t = $('pType').value; n.type = t; n.w = Math.max(n.w, TYPES[t].w * 0.8); changed(); });
+      Array.prototype.forEach.call(p.querySelectorAll('[data-c]'), function (b) { b.addEventListener('click', function () { snapUndo(); n.color = b.getAttribute('data-c'); changed(); }); });
+    } else {
+      var e = edgeById(sel.id); if (!e) { sel = null; return props(); }
+      var sides = function (v) { return ['', 'top', 'right', 'bottom', 'left'].map(function (s) { return '<option value="' + s + '"' + ((v || '') === s ? ' selected' : '') + '>' + (s ? s[0].toUpperCase() + s.slice(1) : 'Auto') + '</option>'; }).join(''); };
+      p.innerHTML = '<label>Label <input type="text" id="pLabel" data-nomemo maxlength="80" value="' + esc(e.label) + '" placeholder="e.g. Yes" style="width:120px"></label>' +
+        '<label>From <select id="pFs">' + sides(e.fs) + '</select></label><label>To <select id="pTs">' + sides(e.ts) + '</select></label>' +
+        '<label><input type="checkbox" id="pDash"' + (e.dash ? ' checked' : '') + ' style="width:18px;height:18px;margin:0"> Dashed</label>' +
+        '<button type="button" class="btn ghost" id="pRev">Reverse</button>';
+      var first = true;
+      $('pLabel').addEventListener('input', function () { if (first) { snapUndo(); first = false; } e.label = $('pLabel').value; drawNow(); save(); buttons(); });
+      $('pFs').addEventListener('change', function () { snapUndo(); e.fs = $('pFs').value || undefined; changed(); });
+      $('pTs').addEventListener('change', function () { snapUndo(); e.ts = $('pTs').value || undefined; changed(); });
+      $('pDash').addEventListener('change', function () { snapUndo(); e.dash = $('pDash').checked || undefined; changed(); });
+      $('pRev').addEventListener('click', function () { snapUndo(); var t = e.from; e.from = e.to; e.to = t; t = e.fs; e.fs = e.ts; e.ts = t; changed(); });
+    }
+  }
+
+  // ---------- view ----------
+  function toWorld(cx, cy) { var r = cv.getBoundingClientRect(); return { x: (cx - r.left - r.width / 2 - view.x) / view.k, y: (cy - r.top - r.height / 2 - view.y) / view.k }; }
+  function zoomAt(f, cx, cy) {
+    var r = cv.getBoundingClientRect(); if (cx == null) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+    var k = Math.min(3, Math.max(0.15, view.k * f)), w = toWorld(cx, cy);
+    view.k = k; view.x = cx - r.left - r.width / 2 - w.x * k; view.y = cy - r.top - r.height / 2 - w.y * k; drawNow();
+  }
+  function fit() {
+    var b = bounds(), r = cv.getBoundingClientRect(); if (!r.width) return;
+    view.k = Math.min(1.3, Math.max(0.15, Math.min(r.width / (b.x2 - b.x1 + 60), r.height / (b.y2 - b.y1 + 60))));
+    view.x = -(b.x1 + b.x2) / 2 * view.k; view.y = -(b.y1 + b.y2) / 2 * view.k; drawNow();
+  }
+  function g(v) { return $('snap').checked ? Math.round(v / GRID) * GRID : v; }
+
+  // ---------- editing ----------
+  function select(s) { sel = s; if (editor) endEdit(true); changed(true); }
+  function addNode(type, x, y, fromSel) {
+    snapUndo();
+    var src = fromSel && sel && sel.k === 'n' ? byId(sel.id) : null, n;
+    if (x == null) {
+      if (src) { x = src.x; y = src.y + H(src) / 2 + 60 + TYPES[type].h / 2; }
+      else { var c = toWorld(cv.getBoundingClientRect().left + cv.clientWidth / 2, cv.getBoundingClientRect().top + cv.clientHeight / 2); x = c.x; y = c.y; }
+      // do not land exactly on top of another shape
+      for (var tries = 0; tries < 30 && ch.nodes.some(function (o) { return Math.abs(o.x - x) < 40 && Math.abs(o.y - y) < 30; }); tries++) { if (src) x += 200; else { x += 30; y += 30; } }
+    }
+    n = mkNode(type, g(x), g(y)); ch.nodes.push(n);
+    if (src && type !== 'note') ch.edges.push(ed(src, n));
+    sel = { k: 'n', id: n.id }; changed();
+    return n;
+  }
+  function remove() {
+    if (!sel) return; snapUndo();
+    if (sel.k === 'n') { var id = sel.id; ch.nodes = ch.nodes.filter(function (n) { return n.id !== id; }); ch.edges = ch.edges.filter(function (e) { return e.from !== id && e.to !== id; }); }
+    else { var eid = sel.id; ch.edges = ch.edges.filter(function (e) { return e.id !== eid; }); }
+    sel = null; changed();
+  }
+  function duplicate() {
+    if (!sel || sel.k !== 'n') return; var n = byId(sel.id); snapUndo();
+    var c = JSON.parse(JSON.stringify(n)); c.id = uid(); c.x += 30; c.y += 30; delete c._lines; delete c._h; ch.nodes.push(c); sel = { k: 'n', id: c.id }; changed();
+  }
+  function connect(a, b) {
+    if (!a || !b || a === b) return false;
+    if (ch.edges.some(function (e) { return e.from === a && e.to === b; })) { say('', 'Those shapes are already joined.'); return false; }
+    snapUndo(); var e = { id: uid(), from: a, to: b, label: '' }, A = byId(a);
+    if (A && A.type === 'decision') { var outs = ch.edges.filter(function (x) { return x.from === a; }).map(function (x) { return x.label.toLowerCase(); }); e.label = outs.indexOf('yes') < 0 ? 'Yes' : outs.indexOf('no') < 0 ? 'No' : ''; }
+    ch.edges.push(e); sel = { k: 'e', id: e.id }; changed(); return true;
+  }
+  function placeEditor() {
+    var r = cv.getBoundingClientRect(), sr = stage.getBoundingClientRect(), k = view.k, x, y, w, h;
+    if (editor.k === 'n') { var n = byId(editor.id); if (!n) return endEdit(false); x = n.x; y = n.y; w = Math.max(n.w, 140); h = Math.max(H(n), 50); }
+    else { var p = route(edgeById(editor.id)); if (!p) return endEdit(false); var m = midPoint(p); x = m.x; y = m.y; w = 150; h = 40; }
+    var e = editor.el;
+    e.style.left = (r.left - sr.left + r.width / 2 + view.x + x * k - w * k / 2) + 'px'; e.style.top = (r.top - sr.top + r.height / 2 + view.y + y * k - h * k / 2) + 'px';
+    e.style.width = w * k + 'px'; e.style.height = h * k + 'px'; e.style.fontSize = Math.max(13, FS * k) + 'px';
+  }
+  function startEdit(firstKey) {
+    if (!sel) return; endEdit(true);
+    var obj = sel.k === 'n' ? byId(sel.id) : edgeById(sel.id); if (!obj) return;
+    var key = sel.k === 'n' ? 'text' : 'label', e = document.createElement('textarea');
+    e.className = 'fcm-ed'; e.setAttribute('aria-label', sel.k === 'n' ? 'Shape text' : 'Arrow label'); e.setAttribute('data-nomemo', ''); e.maxLength = 400;
+    editor = { k: sel.k, id: sel.id, el: e, before: obj[key], key: key, obj: obj };
+    e.value = firstKey != null ? firstKey : obj[key];
+    stage.appendChild(e); placeEditor(); e.focus();
+    if (firstKey == null) e.select(); else e.setSelectionRange(e.value.length, e.value.length);
+    if (firstKey != null) { obj[key] = e.value; drawNow(); }
+    e.addEventListener('keydown', function (ev) {
+      ev.stopPropagation();
+      if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); endEdit(true); cv.focus(); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); endEdit(false); cv.focus(); }
+    });
+    e.addEventListener('input', function () { obj[key] = e.value; drawNow(); });
+    e.addEventListener('blur', function () { if (editor && editor.el === e) endEdit(true); });
+  }
+  function endEdit(keep) {
+    if (!editor) return;
+    var ed2 = editor; editor = null; ed2.el.remove();
+    var v = keep ? ed2.obj[ed2.key].replace(/\s+$/, '') : ed2.before;
+    if (ed2.k === 'n' && !v.trim()) v = ed2.before.trim() ? ed2.before : 'Step';
+    ed2.obj[ed2.key] = ed2.before;
+    if (v !== ed2.before) { snapUndo(); ed2.obj[ed2.key] = v; }
+    changed();
+  }
+
+  cv.addEventListener('keydown', function (e) {
+    var mod = e.ctrlKey || e.metaKey;
+    if (mod && /^[zZ]$/.test(e.key)) { e.preventDefault(); e.shiftKey ? restore(redoS, undoS) : restore(undoS, redoS); return; }
+    if (mod && /^[yY]$/.test(e.key)) { e.preventDefault(); restore(redoS, undoS); return; }
+    if (mod && /^[dD]$/.test(e.key)) { e.preventDefault(); duplicate(); return; }
+    if (mod) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); remove(); }
+    else if ((e.key === 'Enter' || e.key === 'F2') && sel) { e.preventDefault(); startEdit(); }
+    else if (e.key === 'Escape') { connectMode = false; connectFrom = null; select(null); }
+    else if (/^Arrow/.test(e.key) && sel && sel.k === 'n') {
+      e.preventDefault(); var n = byId(sel.id), st = e.shiftKey ? 50 : GRID; if (!nudgeT) snapUndo();
+      clearTimeout(nudgeT); nudgeT = setTimeout(function () { nudgeT = 0; }, 600);
+      if (e.key === 'ArrowUp') n.y -= st; else if (e.key === 'ArrowDown') n.y += st; else if (e.key === 'ArrowLeft') n.x -= st; else n.x += st; changed();
+    }
+    else if (e.key === '+' || e.key === '=') zoomAt(1.2);
+    else if (e.key === '-') zoomAt(1 / 1.2);
+    else if (sel && e.key.length === 1 && !e.altKey) { e.preventDefault(); startEdit(e.key); }
+  });
+  var nudgeT = 0;
+
+  // ---------- pointer ----------
+  var pts = {}, drag = null, lastTap = { t: 0, id: null };
+  function target(ev) {
+    var t = ev.target;
+    // the shapes are redrawn often; if the browser reports an element that is gone, look again at the point
+    var at = document.elementFromPoint(ev.clientX, ev.clientY); if (at && cv.contains(at)) t = at;
+    while (t && t !== cv) { if (t.getAttribute && t.getAttribute('data-k')) return { k: t.getAttribute('data-k'), id: t.getAttribute('data-id'), side: t.getAttribute('data-side') }; t = t.parentNode; } return null; }
+  function nodeAt(p) { for (var i = ch.nodes.length - 1; i >= 0; i--) { var n = ch.nodes[i]; if (Math.abs(p.x - n.x) <= n.w / 2 + 6 && Math.abs(p.y - n.y) <= H(n) / 2 + 6) return n; } return null; }
+  cv.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); // no emulated mouse events, which would move the focus away from the text editor
+    if (editor) endEdit(true);
+    cv.focus({ preventScroll: true });
+    try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(pts);
+    if (ids.length === 2) { var a = pts[ids[0]], b = pts[ids[1]]; if (drag && drag.moved && drag.id) restore(undoS, []); drag = { pinch: true, d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, k: view.k, vx: view.x, vy: view.y }; link = null; return; }
+    var t = target(e), w = toWorld(e.clientX, e.clientY);
+    if (connectMode && t && t.k === 'n') {
+      if (!connectFrom) { connectFrom = t.id; buttons(); drawNow(); }
+      else { var ok = connect(connectFrom, t.id); connectFrom = null; if (ok) { connectMode = false; say('ok', 'Arrow added. Double-tap it to add a label like "Yes".'); } buttons(); drawNow(); }
+      drag = null; return;
+    }
+    if (t && t.k === 'p') { drag = { link: t.id, side: t.side, sx: e.clientX, sy: e.clientY, moved: false }; var p0 = port(byId(t.id), t.side); link = { x1: p0.x, y1: p0.y, x2: w.x, y2: w.y }; return; }
+    if (t && t.k === 'r') { var rn = byId(t.id); drag = { resize: t.id, w: rn.w, h: H(rn), sx: e.clientX, sy: e.clientY, moved: false }; return; }
+    if (t && t.k === 'n') { if (!(sel && sel.id === t.id)) select({ k: 'n', id: t.id }); var n = byId(t.id); drag = { id: t.id, sx: e.clientX, sy: e.clientY, x: n.x, y: n.y, moved: false }; return; }
+    if (t && t.k === 'e') { select({ k: 'e', id: t.id }); drag = { edge: t.id, moved: false }; return; }
+    if (sel) select(null);
+    drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false };
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!pts[e.pointerId]) return;
+    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (!drag) return;
+    if (drag.pinch) {
+      var ids = Object.keys(pts); if (ids.length < 2) return;
+      var a = pts[ids[0]], b = pts[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, r = cv.getBoundingClientRect(), k = Math.min(3, Math.max(0.15, drag.k * d / drag.d));
+      var wx = (drag.cx - r.left - r.width / 2 - drag.vx) / drag.k, wy = (drag.cy - r.top - r.height / 2 - drag.vy) / drag.k;
+      view.k = k; view.x = cx - r.left - r.width / 2 - wx * k; view.y = cy - r.top - r.height / 2 - wy * k; drawNow(); return;
+    }
+    var mx = e.clientX - (drag.sx || 0), my = e.clientY - (drag.sy || 0);
+    if (!drag.moved && Math.hypot(mx, my) < 5) return;
+    if (!drag.moved) { drag.moved = true; if (drag.id || drag.resize) snapUndo(); }
+    if (drag.pan) { view.x = drag.vx + mx; view.y = drag.vy + my; drawNow(); }
+    else if (drag.id) { var n = byId(drag.id); n.x = g(drag.x + mx / view.k); n.y = g(drag.y + my / view.k); drawNow(); }
+    else if (drag.resize) { var rn = byId(drag.resize); rn.w = Math.max(60, g(drag.w + 2 * mx / view.k)); rn.h = Math.max(36, g(drag.h + 2 * my / view.k)); rn._h = 0; drawNow(); }
+    else if (drag.link) { var w = toWorld(e.clientX, e.clientY); link.x2 = w.x; link.y2 = w.y; drawNow(); }
+  });
+  function up(e) {
+    if (!pts[e.pointerId]) return;
+    delete pts[e.pointerId];
+    if (!drag) return;
+    if (drag.pinch) { if (!Object.keys(pts).length) drag = null; return; }
+    if (drag.link) {
+      var w = toWorld(e.clientX, e.clientY), tn = nodeAt(w); link = null;
+      if (tn && tn.id !== drag.link && connect(drag.link, tn.id)) { var ne = ch.edges[ch.edges.length - 1]; ne.fs = drag.side; changed(); say('ok', 'Arrow added. Double-tap it to type a label.'); }
+      else if (!tn && drag.moved && e.type === 'pointerup') { // dropped on empty space: make a new step there, joined to this one
+        var src = byId(drag.link), n = mkNode(src.type === 'decision' || src.type === 'term' ? 'process' : 'process', g(w.x), g(w.y)); snapUndo(); ch.nodes.push(n);
+        var ee = ed(src, n); ee.fs = drag.side; if (src.type === 'decision') ee.label = ch.edges.some(function (x) { return x.from === src.id && /^yes$/i.test(x.label); }) ? 'No' : 'Yes';
+        ch.edges.push(ee); sel = { k: 'n', id: n.id }; changed(); setTimeout(function () { startEdit(); }, 30);
+      } else drawNow();
+      drag = null; return;
+    }
+    if ((drag.id || drag.resize) && drag.moved) { save(); props(); }
+    var tapId = drag.id || drag.edge;
+    if (tapId && !drag.moved && e.type === 'pointerup') {
+      var now = Date.now();
+      if (lastTap.id === tapId && now - lastTap.t < 420) { lastTap = { t: 0, id: null }; setTimeout(function () { startEdit(); }, 30); }
+      else lastTap = { t: now, id: tapId };
+    }
+    drag = null; buttons();
+  }
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015) * (e.ctrlKey ? 4 : 1)), e.clientX, e.clientY); }, { passive: false });
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  // ---------- palette: click to add (joined to the selected shape), or drag onto the chart ----------
+  var ICONS = {
+    term: '<rect x="2" y="4" width="26" height="12" rx="6"/>', process: '<rect x="3" y="3" width="24" height="14" rx="2"/>', decision: '<path d="M15 1L28 10L15 19L2 10Z"/>',
+    io: '<path d="M7 3H28L23 17H2Z"/>', note: '<path d="M3 2H22L27 7V18H3Z"/>'
+  };
+  $('pal').innerHTML = Object.keys(TYPES).map(function (t) { return '<button type="button" data-t="' + t + '" title="Click to add, or drag onto the chart"><svg viewBox="0 0 30 20" fill="' + TYPES[t].color + '" stroke="' + (STROKE[TYPES[t].color] || '#334155') + '" stroke-width="1.5">' + ICONS[t] + '</svg>' + TYPES[t].name + '</button>'; }).join('');
+  Array.prototype.forEach.call($('pal').querySelectorAll('button'), function (b) {
+    var pd = null;
+    b.addEventListener('pointerdown', function (e) { pd = { x: e.clientX, y: e.clientY, id: e.pointerId }; try { b.setPointerCapture(e.pointerId); } catch (x) {} });
+    b.addEventListener('pointerup', function (e) {
+      if (!pd) return; var moved = Math.hypot(e.clientX - pd.x, e.clientY - pd.y) > 12; pd = null;
+      var t = b.getAttribute('data-t'), r = cv.getBoundingClientRect();
+      if (moved && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { var w = toWorld(e.clientX, e.clientY); addNode(t, w.x, w.y, false); }
+      else if (!moved) { var n = addNode(t, null, null, true); if (!ch.nodes.length || true) { reveal(n); } }
+      cv.focus({ preventScroll: true });
+    });
+    b.addEventListener('pointercancel', function () { pd = null; });
+    b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); reveal(addNode(b.getAttribute('data-t'), null, null, true)); } });
+  });
+  function reveal(n) {
+    var r = cv.getBoundingClientRect(), sx = r.width / 2 + view.x + n.x * view.k, sy = r.height / 2 + view.y + n.y * view.k, m = 90;
+    if (sx < m || sx > r.width - m || sy < m || sy > r.height - m) { view.x = -n.x * view.k; view.y = -n.y * view.k; drawNow(); }
+  }
+
+  // ---------- toolbar ----------
+  $('connect').addEventListener('click', function () { connectMode = !connectMode; connectFrom = connectMode && sel && sel.k === 'n' ? sel.id : null; buttons(); drawNow(); cv.focus({ preventScroll: true }); });
+  $('edit').addEventListener('click', function () { startEdit(); });
+  $('dup').addEventListener('click', duplicate);
+  $('del').addEventListener('click', remove);
+  $('undo').addEventListener('click', function () { restore(undoS, redoS); });
+  $('redo').addEventListener('click', function () { restore(redoS, undoS); });
+  $('zin').addEventListener('click', function () { zoomAt(1.25); });
+  $('zout').addEventListener('click', function () { zoomAt(1 / 1.25); });
+  $('zfit').addEventListener('click', fit);
+  $('tidy').addEventListener('click', function () { if (!ch.nodes.length) return; snapUndo(); autoLayout($('dir').value); changed(); fit(); say('', 'Shapes arranged. Undo puts them back.'); });
+
+  // ---------- auto layout: simple layered (Sugiyama-style) layout ----------
+  function autoLayout(dir) {
+    var flow = ch.nodes.filter(function (n) { return n.type !== 'note' || ch.edges.some(function (e) { return e.from === n.id || e.to === n.id; }); });
+    var notes = ch.nodes.filter(function (n) { return flow.indexOf(n) < 0; });
+    var ids = {}, out = {}, inc = {}; flow.forEach(function (n) { ids[n.id] = n; out[n.id] = []; inc[n.id] = []; fitNode(n); });
+    var es = ch.edges.filter(function (e) { return ids[e.from] && ids[e.to] && e.from !== e.to; });
+    // find back edges with a depth-first search from the starting shapes, so loops do not break the layers
+    var state = {}, back = {}, order = [];
+    es.forEach(function (e) { out[e.from].push(e); });
+    function dfs(id) { state[id] = 1; order.push(id); out[id].forEach(function (e) { if (state[e.to] === 1) back[e.id] = 1; else if (!state[e.to]) dfs(e.to); }); state[id] = 2; }
+    var roots = flow.filter(function (n) { return !es.some(function (e) { return e.to === n.id; }); });
+    roots.sort(function (a, b) { return (a.type === 'term' ? 0 : 1) - (b.type === 'term' ? 0 : 1) || a.y - b.y; });
+    roots.concat(flow).forEach(function (n) { if (!state[n.id]) dfs(n.id); });
+    var dag = es.filter(function (e) { return !back[e.id]; });
+    dag.forEach(function (e) { inc[e.to].push(e.from); });
+    var layer = {}, guard = 0;
+    function L(id) { if (layer[id] != null) return layer[id]; if (++guard > 100000) return 0; var m = 0; inc[id].forEach(function (p) { m = Math.max(m, L(p) + 1); }); return (layer[id] = m); }
+    flow.forEach(function (n) { L(n.id); });
+    var layers = []; flow.forEach(function (n) { (layers[layer[n.id]] = layers[layer[n.id]] || []).push(n.id); });
+    layers = layers.filter(Boolean);
+    var pos = {}; order.forEach(function (id, i) { pos[id] = i; });
+    layers.forEach(function (l) { l.sort(function (a, b) { return pos[a] - pos[b]; }); });
+    function idx() { layers.forEach(function (l) { l.forEach(function (id, i) { pos[id] = i; }); }); }
+    idx();
+    for (var sweep = 0; sweep < 6; sweep++) {
+      var down = sweep % 2 === 0, seq = down ? layers.slice(1) : layers.slice(0, -1).reverse();
+      seq.forEach(function (l) {
+        var bc = {};
+        l.forEach(function (id) {
+          var nb = dag.filter(function (e) { return down ? e.to === id : e.from === id; }).map(function (e) { return pos[down ? e.from : e.to]; });
+          bc[id] = nb.length ? nb.reduce(function (s, v) { return s + v; }, 0) / nb.length : pos[id];
+        });
+        l.sort(function (a, b) { return bc[a] - bc[b]; }); l.forEach(function (id, i) { pos[id] = i; });
+      });
+    }
+    var TB = dir !== 'LR', GAPL = TB ? 70 : 90, GAPN = TB ? 50 : 40, along = 0, cross = {};
+    function sz(n) { return TB ? n.w : H(n); }
+    function dp(n) { return TB ? H(n) : n.w; }
+    layers.forEach(function (l, li) {
+      var depth = Math.max.apply(null, l.map(function (id) { return dp(ids[id]); }));
+      // wish: line up under the parents; then push apart so nothing overlaps, keeping the order
+      var want = l.map(function (id) { var ps = dag.filter(function (e) { return e.to === id; }).map(function (e) { return cross[e.from]; }).filter(function (v) { return v != null; }); return ps.length ? ps.reduce(function (s, v) { return s + v; }, 0) / ps.length : null; });
+      var total = l.reduce(function (s, id) { return s + sz(ids[id]) + GAPN; }, -GAPN), x = -total / 2, xs = [];
+      l.forEach(function (id, i) { var n = ids[id], c = x + sz(n) / 2; xs.push(want[i] != null ? want[i] : c); x += sz(n) + GAPN; });
+      for (var i = 1; i < l.length; i++) { var min = xs[i - 1] + (sz(ids[l[i - 1]]) + sz(ids[l[i]])) / 2 + GAPN; if (xs[i] < min) xs[i] = min; }
+      var wanted = want.filter(function (v) { return v != null; }).length, shift = 0;
+      if (wanted) { var s = 0; want.forEach(function (v, i) { if (v != null) s += v - xs[i]; }); shift = s / wanted; } else shift = -(xs[0] + xs[xs.length - 1]) / 2;
+      l.forEach(function (id, i) {
+        var n = ids[id]; cross[id] = xs[i] + shift;
+        if (TB) { n.x = Math.round(cross[id]); n.y = Math.round(along + depth / 2); } else { n.y = Math.round(cross[id]); n.x = Math.round(along + depth / 2); }
+      });
+      along += depth + GAPL;
+    });
+    // a decision whose "no"/second branch sits in the same layer as another: keep yes below, others to the side naturally via auto sides
+    var b = { x2: -Infinity, y1: Infinity }; flow.forEach(function (n) { b.x2 = Math.max(b.x2, n.x + n.w / 2); b.y1 = Math.min(b.y1, n.y - H(n) / 2); });
+    var ny = isFinite(b.y1) ? b.y1 : 0;
+    notes.forEach(function (n) { n.x = Math.round((isFinite(b.x2) ? b.x2 : 0) + 60 + n.w / 2); n.y = Math.round(ny + H(n) / 2); ny += H(n) + 20; });
+    ch.edges.forEach(function (e) { delete e.fs; delete e.ts; });
+  }
+
+  // ---------- text to flowchart ----------
+  function shapeOf(t) {
+    var m;
+    if ((m = /^\((.*)\)$/.exec(t))) return ['term', m[1]];
+    if ((m = /^\{(.*)\}$/.exec(t))) return ['decision', m[1]];
+    if ((m = /^\/(.*)\/$/.exec(t))) return ['io', m[1]];
+    if ((m = /^\[(.*)\]$/.exec(t))) return ['process', m[1]];
+    if ((m = /^note\s*:\s*(.+)$/i.exec(t))) return ['note', m[1]];
+    if (/\?$/.test(t)) return ['decision', t];
+    if (/^(start|begin|end|stop|finish|done)\b/i.test(t) && t.split(/\s+/).length <= 3) return ['term', t];
+    if (/^(input|output|read|print|enter|display|show|get input|type)\b/i.test(t)) return ['io', t];
+    return ['process', t];
+  }
+  function parseText(src) {
+    var nodes = [], edges = [], byText = {}, lines = String(src).replace(/\t/g, '    ').split(/\r?\n/);
+    function get(raw) {
+      var s = shapeOf(raw.trim()), key = s[1].trim().toLowerCase();
+      if (!key) return null;
+      if (/^(end|stop|finish|done)$/.test(key) && byText[key]) return byText[key];
+      if (byText[key] && s[0] !== 'term') return byText[key];
+      if (byText[key] && s[0] === 'term') return byText[key];
+      var n = mkNode(s[0], 0, 0, s[1].trim().slice(0, 300)); if (s[0] === 'term' && /^(end|stop|finish|done)/i.test(s[1])) n.color = '#fee2e2';
+      nodes.push(n); byText[key] = n; return n;
+    }
+    function link(a, b, label) { if (!a || !b || a === b) return; if (edges.some(function (e) { return e.from === a.id && e.to === b.id; })) return; edges.push({ id: uid(), from: a.id, to: b.id, label: (label || '').trim().slice(0, 80) }); }
+    var arrowLines = [], tree = [], stack = [{ ind: -1, kids: tree }];
+    lines.forEach(function (l) {
+      if (!l.trim() || /^\s*(#|\/\/)/.test(l)) return;
+      if (/->|→/.test(l)) { arrowLines.push(l.trim()); return; }
+      var ind = l.length - l.replace(/^\s+/, '').length, item = { text: l.trim(), ind: ind, kids: [] };
+      while (stack.length > 1 && stack[stack.length - 1].ind >= ind) stack.pop();
+      stack[stack.length - 1].kids.push(item); stack.push(item);
+    });
+    // indented steps
+    function seq(items, preds) {
+      items.forEach(function (it) {
+        var txt = it.text, n = get(txt); if (!n) return;
+        preds.forEach(function (p) { link(byId2(p.id), n, p.label); });
+        if (n.type === 'decision' && it.kids.length) {
+          var tails = [], labels = [];
+          it.kids.forEach(function (k) {
+            var m = /^([^:]{1,20}):\s*(.*)$/.exec(k.text), lab = m ? m[1].trim() : '', rest = m ? m[2] : k.text;
+            labels.push(lab.toLowerCase());
+            var items2 = rest.trim() ? [{ text: rest, kids: k.kids }] : k.kids;
+            if (!items2.length) { tails.push({ id: n.id, label: lab }); return; }
+            tails = tails.concat(seq(items2, [{ id: n.id, label: lab }]));
+          });
+          if (it.kids.length === 1) { var other = labels[0] === 'yes' ? 'No' : labels[0] === 'no' ? 'Yes' : ''; tails.push({ id: n.id, label: other }); }
+          preds = tails;
+        } else if (it.kids.length) preds = seq(it.kids, [{ id: n.id }]);
+        else preds = [{ id: n.id }];
+        if (n.type === 'term' && /^(end|stop|finish|done)/i.test(n.text)) preds = [];
+        if (n.type === 'note') preds = [];
+      });
+      return preds;
+    }
+    function byId2(id) { for (var i = 0; i < nodes.length; i++) if (nodes[i].id === id) return nodes[i]; return null; }
+    seq(tree, []);
+    arrowLines.forEach(function (l) {
+      var lab = '', m = /^(.*?)\s*:\s*([^:>→]*)$/.exec(l);
+      if (m && /->|→/.test(m[1])) { l = m[1]; lab = m[2]; }
+      var parts = l.split(/\s*(?:->|→)\s*/).filter(function (x) { return x.trim(); }), prev = null;
+      parts.forEach(function (p, i) { var n = get(p); if (prev && n) link(prev, n, i === parts.length - 1 ? lab : ''); prev = n; });
+    });
+    return { nodes: nodes.slice(0, 2000), edges: edges };
+  }
+  $('build').addEventListener('click', function () {
+    var t = $('src').value;
+    if (!t.trim()) { say('bad', 'Type some steps first, one per line. See the example above the box.'); $('src').focus(); return; }
+    if (t.length > 200000) { say('bad', 'That text is too long. Keep it under 200,000 characters.'); return; }
+    var r = parseText(t);
+    if (!r.nodes.length) { say('bad', 'No steps found. Write one step per line.'); return; }
+    snapUndo(); ch.nodes = r.nodes; ch.edges = r.edges; sel = null;
+    autoLayout($('dir').value); changed(); fit();
+    say('ok', 'Made ' + r.nodes.length + ' shapes and ' + r.edges.length + ' arrows. You can now drag and edit them. Undo brings back the old chart.');
+    $('cv').scrollIntoView && stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+  $('toText').addEventListener('click', function () {
+    var name = function (n) { var t = n.text.replace(/\s*\n\s*/g, ' '); return n.type === 'decision' && !/\?$/.test(t) ? '{' + t + '}' : n.type === 'term' ? '(' + t + ')' : n.type === 'io' ? '/' + t + '/' : n.type === 'note' ? 'Note: ' + t : t; };
+    var lines = ch.edges.map(function (e) { var a = byId(e.from), b = byId(e.to); return a && b ? name(a) + ' -> ' + name(b) + (e.label ? ' : ' + e.label.replace(/\s+/g, ' ') : '') : ''; }).filter(Boolean);
+    ch.nodes.forEach(function (n) { if (!ch.edges.some(function (e) { return e.from === n.id || e.to === n.id; })) lines.push(name(n)); });
+    $('src').value = lines.join('\n'); copyText($('src').value, $('toText')); say('ok', 'The chart is now in the text box as arrows, and copied.');
+  });
+
+  // ---------- charts ----------
+  function fillCharts() {
+    var s = $('chartSel'); s.innerHTML = '';
+    store.charts.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).forEach(function (c) { var o = document.createElement('option'); o.value = c.id; o.textContent = c.name; s.appendChild(o); });
+    s.value = ch.id;
+  }
+  function openChart(c) { endEdit(true); ch = c; store.cur = c.id; sel = null; undoS = []; redoS = []; connectMode = false; connectFrom = null; changed(); fit(); fillCharts(); }
+  $('chartSel').addEventListener('change', function () { var id = $('chartSel').value; openChart(store.charts.filter(function (c) { return c.id === id; })[0]); });
+  $('cNew').addEventListener('click', function () {
+    var name = prompt('Name of the new flowchart', 'Untitled flowchart'); if (name === null) return;
+    var c = { id: uid(), name: (name.trim() || 'Untitled flowchart').slice(0, 80), at: Date.now(), nodes: [mkNode('term', 0, 0, 'Start')], edges: [] };
+    store.charts.push(c); openChart(c); sel = { k: 'n', id: c.nodes[0].id }; changed(); say('ok', 'New flowchart. Click a shape above to add the next step under the selected one.');
+  });
+  $('cRen').addEventListener('click', function () { var name = prompt('New name for this flowchart', ch.name); if (name === null || !name.trim()) return; ch.name = name.trim().slice(0, 80); fillCharts(); save(); });
+  $('cDel').addEventListener('click', function () {
+    if (!confirm('Delete "' + ch.name + '"? This cannot be undone.')) return;
+    store.charts = store.charts.filter(function (c) { return c !== ch; }); if (!store.charts.length) store.charts.push(sample());
+    openChart(store.charts[0]); say('', 'Flowchart deleted.');
+  });
+
+  // ---------- export ----------
+  function fileName(ext) { return ((ch.name || 'flowchart').replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 60) || 'flowchart') + '.' + ext; }
+  // ---------- export kit: SVG -> PNG / PDF (one page, or split over several readable pages) ----------
+  // sv = { x, y, w, h, inner } in drawing units; inner is the SVG markup of the drawing.
+  function svgOf(sv, vx, vy, vw, vh, pxW, pxH) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' + Math.ceil(pxW || vw) + '" height="' + Math.ceil(pxH || vh) + '" viewBox="' + vx + ' ' + vy + ' ' + vw + ' ' + vh + '">' +
+      '<rect x="' + vx + '" y="' + vy + '" width="' + vw + '" height="' + vh + '" fill="#ffffff"/>' + sv.inner + '</svg>';
+  }
+  function rasterSvg(str, pw, ph) {
+    return new Promise(function (res, rej) {
+      var img = new Image(), url = URL.createObjectURL(new Blob([str], { type: 'image/svg+xml' }));
+      img.onload = function () {
+        var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(pw)); c.height = Math.max(1, Math.round(ph));
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); res(c);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('img')); };
+      img.src = url;
+    });
+  }
+  function pngScale(sv, want) { return Math.max(0.1, Math.min(want, 8000 / Math.max(sv.w, sv.h), Math.sqrt(40e6 / (sv.w * sv.h)))); }
+  function canvasBlob(c) { return new Promise(function (r, j) { c.toBlob(function (b) { b ? r(b) : j(new Error('blob')); }, 'image/png'); }); }
+  function makePng(sv) { var k = pngScale(sv, 3); return rasterSvg(svgOf(sv, sv.x, sv.y, sv.w, sv.h, sv.w * k, sv.h * k), sv.w * k, sv.h * k).then(function (c) { return canvasBlob(c).then(function (b) { return { blob: b, w: c.width, h: c.height }; }); }); }
+  function makeSvgFile(sv) { return new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + svgOf(sv, sv.x, sv.y, sv.w, sv.h)], { type: 'image/svg+xml' }); }
+  var PAPER = { a4: [595.28, 841.89], letter: [612, 792], a3: [841.89, 1190.55] };
+  function guessPaper() { try { return /[-_](US|CA|MX|PH|CL|CO|VE|GT|CR|PA|DO|PR|SV|NI|HN)\b/i.test(navigator.language || '') ? 'letter' : 'a4'; } catch (e) { return 'a4'; } }
+  function pdfLib() { if (window.PDFLib) return Promise.resolve(); return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = '../assets/vendor/pdf-lib.min.js'; s.onload = res; s.onerror = function () { s.remove(); rej(new Error('load')); }; document.head.appendChild(s); }); }
+  // mode 'fit' = one page; 'pages' = keep text readable (about 8 pt) and split over as many pages as needed.
+  async function makePdf(sv, paperKey, mode, title, onPct) {
+    await pdfLib();
+    var P = PAPER[paperKey] || PAPER.a4, land = sv.w > sv.h, pw = land ? P[1] : P[0], ph = land ? P[0] : P[1], m = 28, foot = 16;
+    var aw = pw - 2 * m, ah = ph - 2 * m - foot, fitS = Math.min(aw / sv.w, ah / sv.h), s = fitS, READ = 0.6;
+    if (mode === 'pages' && fitS < READ) s = READ;
+    var cols = Math.max(1, Math.ceil(sv.w * s / aw - 0.02)), rows = Math.max(1, Math.ceil(sv.h * s / ah - 0.02));
+    if (cols * rows > 200) { s = Math.max(fitS, Math.sqrt(aw * ah * 200 / (sv.w * sv.h)) * 0.95); cols = Math.ceil(sv.w * s / aw - 0.02); rows = Math.ceil(sv.h * s / ah - 0.02); }
+    var doc = await PDFLib.PDFDocument.create(), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica), n = 0, tiles = [];
+    var tw0 = aw / s, th0 = ah / s;
+    for (var r0 = 0; r0 < rows; r0++) for (var c0 = 0; c0 < cols; c0++) {
+      var tx = sv.x + c0 * tw0, ty = sv.y + r0 * th0;
+      // leave out pages that would be blank
+      if (cols * rows > 1 && sv.boxes && !sv.boxes.some(function (b) { return b.x2 > tx && b.x1 < tx + tw0 && b.y2 > ty && b.y1 < ty + th0; })) continue;
+      tiles.push([r0, c0]);
+    }
+    var total = tiles.length;
+    doc.setTitle(title || 'Chart'); doc.setCreator('GetToolNest');
+    var tw = aw / s, th = ah / s, dpp = Math.min(3, Math.max(1.5, 2.6)); // canvas pixels per PDF point
+    if (cols * rows === 1) { tw = sv.w; th = sv.h; }
+    for (var ti = 0; ti < tiles.length; ti++) {
+      var r = tiles[ti][0], c = tiles[ti][1];
+      var vx = sv.x + c * tw, vy = sv.y + r * th, vw = Math.min(tw, sv.x + sv.w - vx), vh = Math.min(th, sv.y + sv.h - vy);
+      var pxW = vw * s * dpp, pxH = vh * s * dpp, lim = Math.min(1, 7000 / Math.max(pxW, pxH)); pxW *= lim; pxH *= lim;
+      var cv2 = await rasterSvg(svgOf(sv, vx, vy, vw, vh, pxW, pxH), pxW, pxH), bytes = await (await canvasBlob(cv2)).arrayBuffer();
+      var img = await doc.embedPng(bytes), page = doc.addPage([pw, ph]), w = vw * s, h = vh * s;
+      var ox = total === 1 ? (pw - w) / 2 : m, oy = total === 1 ? (ph - h) / 2 + foot / 2 : ph - m - h;
+      page.drawImage(img, { x: ox, y: oy, width: w, height: h });
+      if (total > 1) {
+        var label = 'Page ' + (++n) + ' of ' + total + '  ·  row ' + (r + 1) + ' of ' + rows + ', column ' + (c + 1) + ' of ' + cols;
+        page.drawText(label, { x: m, y: m / 2 + 2, size: 8, font: font, color: PDFLib.rgb(0.45, 0.48, 0.55) });
+        page.drawRectangle({ x: ox, y: oy, width: w, height: h, borderColor: PDFLib.rgb(0.85, 0.87, 0.9), borderWidth: 0.5 });
+      }
+      if (onPct) onPct((ti + 1) / total);
+    }
+    var out = await doc.save();
+    return { bytes: out, pages: total, land: land };
+  }
+  function drawing(pad) {
+    endEdit(true);
+    var b = bounds(); pad = pad == null ? 24 : pad;
+    var boxes = ch.nodes.map(function (n) { return { x1: n.x - n.w / 2, x2: n.x + n.w / 2, y1: n.y - H(n) / 2, y2: n.y + H(n) / 2 }; });
+    ch.edges.forEach(function (e) { var p = route(e) || []; for (var i = 1; i < p.length; i++) boxes.push({ x1: Math.min(p[i - 1].x, p[i].x) - 2, x2: Math.max(p[i - 1].x, p[i].x) + 2, y1: Math.min(p[i - 1].y, p[i].y) - 2, y2: Math.max(p[i - 1].y, p[i].y) + 2 }); });
+    return { x: b.x1 - pad, y: b.y1 - pad, w: b.x2 - b.x1 + pad * 2, h: b.y2 - b.y1 + pad * 2, inner: render({ plain: true }), boxes: boxes };
+  }
+  function download(blob, name) { var a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000); }
+  function needShapes() { if (!ch.nodes.length) { say('bad', 'The chart is empty. Add a shape first.'); return false; } return true; }
+  $('paper').value = guessPaper();
+  $('png').addEventListener('click', function () {
+    if (!needShapes()) return; say('', 'Making the image…');
+    makePng(drawing()).then(function (r) { download(r.blob, fileName('png')); say('ok', 'Saved a ' + r.w + ' × ' + r.h + ' px PNG · ' + fmtBytes(r.blob.size)); })
+      .catch(function () { say('bad', 'Your browser could not make the image. Try the SVG download instead.'); });
+  });
+  $('svg').addEventListener('click', function () { if (!needShapes()) return; download(makeSvgFile(drawing()), fileName('svg')); say('ok', 'Saved an SVG. It stays sharp at any size and opens in browsers, Inkscape, Illustrator and Office.'); });
+  $('pdf').addEventListener('click', function () {
+    if (!needShapes()) return;
+    var btn = $('pdf'); btn.disabled = true; say('', 'Making the PDF…');
+    makePdf(drawing(), $('paper').value, $('pages').value, ch.name, function (p) { say('', 'Making the PDF… ' + Math.round(p * 100) + '%'); }).then(function (r) {
+      download(new Blob([r.bytes], { type: 'application/pdf' }), fileName('pdf'));
+      say('ok', 'Saved a ' + (r.pages === 1 ? 'one-page' : r.pages + '-page') + ' PDF (' + (r.land ? 'landscape' : 'portrait') + ') · ' + fmtBytes(r.bytes.length) + (r.pages > 1 ? '. Lay the pages out in rows and columns as printed at the bottom of each page.' : ''));
+    }).catch(function () { say('bad', 'Could not make the PDF. Reload the page and try again.'); }).then(function () { btn.disabled = false; });
+  });
+  $('json').addEventListener('click', function () {
+    endEdit(true);
+    var data = JSON.stringify({ app: 'GetToolNest Flowchart', version: 1, name: ch.name, nodes: ch.nodes.map(function (n) { return { id: n.id, type: n.type, x: n.x, y: n.y, w: n.w, h: n.h, text: n.text, color: n.color }; }), edges: ch.edges }, null, 2);
+    download(new Blob([data], { type: 'application/json' }), fileName('json')); say('ok', 'Saved the chart as JSON. Import it here any time to keep editing.');
+  });
+  $('imp').addEventListener('click', function () { $('impFile').click(); });
+  function clean(d) { // accept only what a chart needs, so a broken or hostile file cannot cause trouble
+    if (!d || typeof d !== 'object' || !Array.isArray(d.nodes) || !Array.isArray(d.edges)) throw new Error('bad');
+    var seen = {}, nodes = d.nodes.slice(0, 3000).map(function (n) {
+      if (!n || typeof n !== 'object') throw new Error('bad');
+      var t = TYPES[n.type] ? n.type : 'process', id = String(n.id || uid()).slice(0, 40); if (seen[id]) id = uid(); seen[id] = 1;
+      var num = function (v, def, lo, hi) { v = +v; return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def; };
+      return { id: id, type: t, x: num(n.x, 0, -1e6, 1e6), y: num(n.y, 0, -1e6, 1e6), w: num(n.w, TYPES[t].w, 40, 2000), h: num(n.h, TYPES[t].h, 30, 2000), text: String(n.text == null ? '' : n.text).slice(0, 400), color: /^#[0-9a-f]{6}$/i.test(n.color) ? n.color : TYPES[t].color };
+    });
+    var edges = d.edges.slice(0, 6000).filter(function (e) { return e && seen[e.from] && seen[e.to]; }).map(function (e) {
+      var o = { id: String(e.id || uid()).slice(0, 40), from: String(e.from), to: String(e.to), label: String(e.label == null ? '' : e.label).slice(0, 80) };
+      if (/^(top|right|bottom|left)$/.test(e.fs)) o.fs = e.fs; if (/^(top|right|bottom|left)$/.test(e.ts)) o.ts = e.ts; if (e.dash) o.dash = true; return o;
+    });
+    return { id: d.id && typeof d.id === 'string' ? d.id.slice(0, 40) : uid(), name: String(d.name || 'Imported flowchart').slice(0, 80), at: +d.at || Date.now(), nodes: nodes, edges: edges };
+  }
+  $('impFile').addEventListener('change', function () {
+    var f = $('impFile').files[0]; $('impFile').value = ''; if (!f) return;
+    if (f.size > 5e6) { say('bad', 'That file is too big to be a flowchart.'); return; }
+    f.text().then(function (t) {
+      var c = clean(JSON.parse(t)); c.id = uid(); if (!c.nodes.length) throw new Error('empty');
+      store.charts.push(c); openChart(c); say('ok', 'Imported "' + c.name + '" with ' + c.nodes.length + ' shapes.');
+    }).catch(function () { say('bad', 'That file is not a flowchart JSON file. Use a file made with Export JSON.'); });
+  });
+
+  // ---------- start ----------
+  load(); fillCharts(); changed(true); requestAnimationFrame(fit);
+  if (window.ResizeObserver) new ResizeObserver(function () { drawNow(); }).observe(stage); else window.addEventListener('resize', drawNow);
+  window.addEventListener('storage', function (e) { if (e.key === KEY && !editor) { load(); fillCharts(); sel = null; changed(true); } });
+})();
+</script>
