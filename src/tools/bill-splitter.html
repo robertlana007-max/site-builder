@@ -156,20 +156,22 @@
   }
   function nameOf(id) { for (var i = 0; i < people.length; i++) if (people[i].id === id) return people[i].n; return '?'; }
   function calc(save) {
-    var E = exps(), bal = {}, paid = {}, share = {}, total = 0, errs = [];
+    var E = exps(), bal = {}, paid = {}, share = {}, total = 0, errs = [], U = { JPY: 100, KRW: 100, VND: 100 }[curCode()] || 1;
     people.forEach(function (p) { bal[p.id] = 0; paid[p.id] = 0; share[p.id] = 0; });
     Array.prototype.forEach.call($('bspExps').children, function (b, i) {
       var e = E[i], c = cents(e.v), inp = b.querySelector('.bsp-a'), sh = b.querySelector('.bsp-share');
       inp.toggleAttribute('aria-invalid', isNaN(c)); b.querySelector('.bsp-p').removeAttribute('aria-invalid');
       if (sh) sh.textContent = '';
-      if (isNaN(c)) { errs.push('Expense ' + (i + 1) + ': the amount is not a number.'); return; }
+      if (isNaN(c)) { errs.push('Expense ' + (i + 1) + (/^\s*-/.test(e.v) ? ': the amount cannot be negative.' : ': the amount is not a number.')); return; }
+      c = Math.round(c / U) * U; // whole yen, won or dong for currencies without cents
       if (!c) return;
       if (!e.p) { errs.push('Expense ' + (i + 1) + ': choose who paid.'); b.querySelector('.bsp-p').setAttribute('aria-invalid', 'true'); return; }
       if (!e.a.length) { errs.push('Expense ' + (i + 1) + ': tick at least one person to split it between.'); return; }
       total += c; paid[e.p] += c; bal[e.p] += c;
-      var base = Math.floor(c / e.a.length), rest = c - base * e.a.length;
-      e.a.forEach(function (id, k) { var s = base + (k < rest ? 1 : 0); share[id] += s; bal[id] -= s; });
-      if (sh) sh.textContent = m(base) + ' each';
+      // Split in the smallest coin; the leftover coins go to different people on each expense so nobody always pays the extra.
+      var n = e.a.length, base = Math.floor(c / U / n) * U, rest = (c - base * n) / U;
+      e.a.forEach(function (id, k) { var s = base + ((k - i % n + n) % n < rest ? U : 0); share[id] += s; bal[id] -= s; });
+      if (sh) sh.textContent = (rest ? m(base) + '–' + m(base + U) : m(base)) + ' each';
     });
     // fewest payments: repeatedly settle the biggest debtor with the biggest creditor
     var cr = [], db = [], plan = [];
