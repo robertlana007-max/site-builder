@@ -1,6 +1,11 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: pt
 module.exports = {
+"audio-volume-booster":["aumentar volume do áudio","deixar áudio mais alto","normalizar áudio","aumentar volume de vídeo"],
+"family-tree-maker":["árvore genealógica","fazer árvore genealógica","árvore genealógica online","genealogia"],
+"org-chart-maker":["organograma","criar organograma","organograma empresa","organograma online"],
+"gantt-chart-maker":["gráfico de gantt","cronograma de projeto","diagrama de gantt online","linha do tempo do projeto"],
+"flowchart-maker":["fluxograma","criar fluxograma","fluxograma online","diagrama de fluxo"],
 "online-whiteboard":["quadro branco online","lousa digital","quadro virtual","desenhar online"],
 "chart-maker":["criar gráfico","gráfico de pizza online","gerador de gráficos","gráfico de barras"],
 "image-to-svg":["imagem para svg","png para svg","vetorizar imagem","converter imagem em vetor"],
