@@ -338,13 +338,14 @@
   }
 
   // ---------- saving the session in this browser ----------
-  var ready = false;
+  var ready = false, saveGen = 0;
   function persist() {
     if (!ready) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
       try { localStorage.setItem(OPT, JSON.stringify(view)); } catch (e) {}
-      idb.set('session', snapshot()).then(function () { try { localStorage.removeItem(KEY); } catch (e) {} }).catch(function () {
+      var gen = ++saveGen;
+      idb.set('session', snapshot()).then(function () { if (gen === saveGen) try { localStorage.removeItem(KEY); } catch (e) {} }).catch(function () {
         try { localStorage.setItem(KEY, JSON.stringify(snapshot())); } catch (e) { say('This browser’s storage is full, so the newest changes are not kept between visits. Save your work with Ctrl+S.', 'bad'); }
       });
     }, 500);
@@ -352,7 +353,7 @@
   function restore() {
     var local = null; try { local = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
     return idb.get('session').catch(function () { return null; }).then(function (s) {
-      s = local || s; // a localStorage copy is only written when IndexedDB failed, so it is the newer one
+      s = local || s; // a localStorage copy is only written when IndexedDB failed or the page was closing, so it is the newer one
       if (s && s.tabs && s.tabs.length) {
         seq = s.seq || 1;
         s.tabs.forEach(function (o) { var t = makeTab(o.name, o.text, o.lang, o.eol); if (o.dirty) t.clean = -1; /* still not saved to a file */ t.doc.setCursor({ line: o.line || 0, ch: o.ch || 0 }); (o.bm || []).forEach(function (l) { if (l < t.doc.lineCount()) setBm(t.doc, l, true); }); tabs.push(t); });
@@ -719,7 +720,14 @@
     if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) { e.preventDefault(); run('save'); }
     if ((e.ctrlKey || e.metaKey) && (e.key === 'h' || e.key === 'H')) { e.preventDefault(); openFind(true); }
   });
-  function flush() { if (!ready || !tabs.length) return; clearTimeout(saveTimer); idb.set('session', snapshot()).catch(function () {}); }
+  // When the page closes, an IndexedDB write may not finish in time, so also keep a synchronous localStorage copy
+  // (restore() prefers it; the next successful IndexedDB save removes it). Too big for localStorage: drop any older copy.
+  function flush() {
+    if (!ready || !tabs.length) return; clearTimeout(saveTimer);
+    var s = snapshot(); saveGen++;
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { try { localStorage.removeItem(KEY); } catch (e2) {} }
+    idb.set('session', s).catch(function () {});
+  }
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
 

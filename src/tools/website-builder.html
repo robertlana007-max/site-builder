@@ -472,10 +472,15 @@
   function persist() {
     clearTimeout(saveT);
     saveT = setTimeout(function () {
+      saveT = null;
       try { localStorage.setItem(KEY, JSON.stringify(S)); warnedQuota = false; }
       catch (e) { if (!warnedQuota) say('bad', 'Your pictures are too big to keep in this browser\'s storage, so they may be gone after a reload. Press "Save project" to keep a copy.'); warnedQuota = true; }
     }, 400);
   }
+  // save at once if the page is closed or hidden before the short delay ends
+  function flushSave() { if (!saveT) return; clearTimeout(saveT); saveT = null; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSave(); });
   function refresh(now) {
     clearTimeout(prevT);
     var go = function () {
@@ -634,7 +639,7 @@
       zip.file('index.html', html);
       files.forEach(function (f) { if (f.b64) zip.file(f.path, f.b64, { base64: true }); else if (f.bin) zip.file(f.path, f.bin); else zip.file(f.path, f.text); });
       return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } }).then(function (blob) {
-        var name = (S.title.trim() || 'website').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'website';
+        var name = (S.title.trim() || 'website').toLowerCase().normalize('NFKD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60) || 'website';
         download(blob, name + '-site.zip');
         var nImg = files.filter(function (f) { return /^images\//.test(f.path); }).length;
         say('ok', 'Downloaded ' + name + '-site.zip (' + fmtBytes(blob.size) + ', index.html and ' + nImg + ' picture' + (nImg === 1 ? '' : 's') + '). Unzip it and upload the whole folder.');
@@ -644,7 +649,7 @@
   });
   $('wbPrint').addEventListener('click', function () { refresh(true); setTimeout(function () { try { $('wbFrame').contentWindow.focus(); $('wbFrame').contentWindow.print(); } catch (e) { say('bad', 'Printing is not available here. Download the page and print it from your browser.'); } }, 400); });
   $('wbSave').addEventListener('click', function () {
-    var name = (S.title.trim() || 'website').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'website';
+    var name = (S.title.trim() || 'website').toLowerCase().normalize('NFKD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60) || 'website';
     var blob = new Blob([JSON.stringify({ app: 'gtn-website-builder', v: 1, site: S })], { type: 'application/json' });
     download(blob, name + '-project.json'); say('ok', 'Project saved (' + fmtBytes(blob.size) + '). Open it here later to keep editing.');
   });

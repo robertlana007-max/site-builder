@@ -495,7 +495,11 @@
   GLOBAL.forEach(function (g) { $(g[0]).addEventListener($(g[0]).tagName === 'SELECT' ? 'change' : 'input', function () { S[g[1]] = this.value; changed(); }); });
 
   var saveT, prevT, warned = false;
-  function persist() { clearTimeout(saveT); saveT = setTimeout(function () { try { localStorage.setItem(KEY, JSON.stringify(S)); warned = false; } catch (e) { if (!warned) say('bad', 'Your uploaded pictures are too big to keep in this browser. Use "Save project" to keep a copy.'); warned = true; } }, 300); }
+  // save at once if the page is closed or hidden before the short delay ends
+  function flushSave() { if (!saveT) return; clearTimeout(saveT); saveT = null; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSave(); });
+  function persist() { clearTimeout(saveT); saveT = setTimeout(function () { saveT = null; try { localStorage.setItem(KEY, JSON.stringify(S)); warned = false; } catch (e) { if (!warned) say('bad', 'Your uploaded pictures are too big to keep in this browser. Use "Save project" to keep a copy.'); warned = true; } }, 300); }
   var devW = window.innerWidth < 600 ? 375 : 680, dark = false;
   function fit() { var v = $('etView'), fr = $('etFrame'), w = v.clientWidth, s = Math.min(1, w / devW); fr.style.width = devW + 'px'; fr.style.height = Math.ceil(v.clientHeight / s) + 'px'; fr.style.transform = 'scale(' + s + ')'; fr.style.left = Math.max(0, (w - devW * s) / 2) + 'px'; }
   [].forEach.call($('etDev').children, function (c) { c.setAttribute('aria-pressed', +c.dataset.w === devW); });
@@ -560,7 +564,7 @@
 
   // ---------- output ----------
   function download(blob, name) { var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 5000); }
-  function base() { return (S.subject.trim() || 'email').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'email'; }
+  function base() { return (S.subject.trim() || 'email').toLowerCase().normalize('NFKD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 50) || 'email'; }
   function hasContent() { if (!S.blocks.length) { say('bad', 'Add at least one block first.'); return false; } return true; }
   $('etCopy').addEventListener('click', function () { if (!hasContent()) return; var c = checks(); copyText(build({ mode: 'html' }), this); say('ok', 'Email HTML copied (' + fmtBytes(c.size) + ').' + (c.emb ? ' Remember: uploaded pictures are blocked by Gmail and Outlook; use image links before sending.' : '')); });
   $('etHtml').addEventListener('click', function () { if (!hasContent()) return; var h = build({ mode: 'html' }); download(new Blob([h], { type: 'text/html' }), base() + '.html'); say('ok', 'Downloaded ' + base() + '.html.'); if (window.burst) burst(this); });

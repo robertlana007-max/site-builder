@@ -697,13 +697,17 @@
     $('dl').hidden = true;
   }
   var t0 = 0;
-  function soon() { clearTimeout(t0); t0 = setTimeout(function () { render(); store(); }, 120); }
+  function soon() { clearTimeout(t0); t0 = setTimeout(function () { t0 = 0; render(); store(); }, 120); }
+  // save at once if the page is closed or hidden before the short delay ends
+  function flushSave() { if (!t0) return; clearTimeout(t0); t0 = 0; store(); }
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushSave(); });
   COMMON.forEach(function (id) { $(id).addEventListener($(id).tagName === 'SELECT' ? 'change' : 'input', soon); });
   $('ltTpl').addEventListener('change', function () {
     if (st.edited && st.edited.tpl === st.tpl && !confirm('You edited this letter. Switch to another letter and lose your edits?')) { $('ltTpl').value = st.tpl; return; }
     st.tpl = this.value; st.edited = null; buildFields(); render(); store();
   });
-  paper.addEventListener('input', function () { st.edited = { tpl: st.tpl, b: read() }; $('ltEdited').hidden = false; $('dl').hidden = true; clearTimeout(t0); t0 = setTimeout(store, 300); });
+  paper.addEventListener('input', function () { st.edited = { tpl: st.tpl, b: read() }; $('ltEdited').hidden = false; $('dl').hidden = true; clearTimeout(t0); t0 = setTimeout(function () { t0 = 0; store(); }, 300); });
   paper.addEventListener('paste', function (e) { var t = e.clipboardData && e.clipboardData.getData('text/plain'); if (t == null) return; e.preventDefault(); document.execCommand('insertText', false, t.replace(/\r\n?/g, '\n')); });
   paper.addEventListener('drop', function (e) { e.preventDefault(); });
   $('ltReset').addEventListener('click', function () { if (!confirm('Undo all your edits and rebuild the letter from the form?')) return; st.edited = null; render(); store(); });
