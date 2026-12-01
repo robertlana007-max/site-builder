@@ -328,14 +328,16 @@
   // ---------- drawn signature ----------
   var pad = $('sgPad'), strokes = [], drawing = null, dpr = Math.min(3, window.devicePixelRatio || 1);
   function size() { var r = pad.getBoundingClientRect(); if (!r.width) return; pad.width = Math.round(r.width * dpr); pad.height = Math.round(r.height * dpr); redraw(); }
-  function pos(e) { var r = pad.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, e.pressure && e.pointerType === 'pen' ? e.pressure : 0.5, e.timeStamp]; }
+  // points are kept in CSS pixels, so turning the phone does not stretch the signature; it only shrinks to fit a narrower pad
+  function pos(e) { var r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.pressure && e.pointerType === 'pen' ? e.pressure : 0.5, e.timeStamp]; }
+  function fit(cssW) { var w0 = 0; strokes.forEach(function (s) { w0 = Math.max(w0, s.w0 || 0); }); return w0 > cssW ? cssW / w0 : 1; }
   function drawStroke(g, s, W, H, scale) {
-    var p = s.pts, base = s.w * scale;
+    var p = s.pts, base = s.w * scale, f = fit(W / scale); W = H = scale * f; // W and H: canvas pixels per stored CSS pixel
     g.strokeStyle = g.fillStyle = s.c; g.lineCap = g.lineJoin = 'round';
     if (p.length === 1) { g.beginPath(); g.arc(p[0][0] * W, p[0][1] * H, base / 2, 0, Math.PI * 2); g.fill(); return; }
     for (var i = 1; i < p.length; i++) {
       // faster movement makes a thinner line, like real ink
-      var a = p[i - 1], b = p[i], dist = Math.hypot((b[0] - a[0]) * W, (b[1] - a[1]) * H) / scale, dt = Math.max(1, b[3] - a[3]), v = dist / dt;
+      var a = p[i - 1], b = p[i], dist = Math.hypot(b[0] - a[0], b[1] - a[1]) * f, dt = Math.max(1, b[3] - a[3]), v = dist / dt;
       g.lineWidth = base * Math.max(0.45, Math.min(1.25, 1.15 - v * 0.18)) * (0.6 + b[2] * 0.8);
       g.beginPath();
       if (i > 1) { var z = p[i - 2]; g.moveTo((z[0] + a[0]) / 2 * W, (z[1] + a[1]) / 2 * H); g.quadraticCurveTo(a[0] * W, a[1] * H, (a[0] + b[0]) / 2 * W, (a[1] + b[1]) / 2 * H); }
@@ -345,7 +347,7 @@
     var l = p[p.length - 1], m = p[p.length - 2]; g.beginPath(); g.moveTo((m[0] + l[0]) / 2 * W, (m[1] + l[1]) / 2 * H); g.lineTo(l[0] * W, l[1] * H); g.stroke();
   }
   function redraw() { var g = pad.getContext('2d'); g.clearRect(0, 0, pad.width, pad.height); strokes.forEach(function (s) { drawStroke(g, s, pad.width, pad.height, dpr); }); var has = strokes.length > 0; $('sgDrawPng').disabled = $('sgUndo').disabled = $('sgClear').disabled = !has; }
-  pad.addEventListener('pointerdown', function (e) { e.preventDefault(); pad.setPointerCapture(e.pointerId); drawing = { c: ink2, w: +$('sgPen').value, pts: [pos(e)] }; strokes.push(drawing); redraw(); });
+  pad.addEventListener('pointerdown', function (e) { e.preventDefault(); pad.setPointerCapture(e.pointerId); drawing = { c: ink2, w: +$('sgPen').value, w0: pad.getBoundingClientRect().width, pts: [pos(e)] }; strokes.push(drawing); redraw(); });
   pad.addEventListener('pointermove', function (e) { if (!drawing) return; e.preventDefault(); var ev = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; (ev.length ? ev : [e]).forEach(function (x) { drawing.pts.push(pos(x)); }); redraw(); });
   function end() { drawing = null; }
   pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end); pad.addEventListener('lostpointercapture', end);
