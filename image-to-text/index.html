@@ -170,7 +170,7 @@
   function setDir() { $('out').dir = RTL[$('lang').value] ? 'rtl' : 'auto'; $('pluswrap').hidden = $('lang').value === 'eng'; }
   $('lang').addEventListener('change', setDir);
   setTimeout(setDir, 0); // after a remembered choice has been restored
-  var queue = [], results = [], handled = 0, running = false, worker = null, workerLang = '', edited = false, url = null, firstName = '';
+  var gen = 0, queue = [], results = [], handled = 0, running = false, worker = null, workerLang = '', edited = false, url = null, firstName = '';
   var MAXPX = 40e6; // larger pictures would run phones out of memory
 
   function say(cls, t) { $('msg').className = 'msg ' + (cls || ''); $('msg').textContent = t || ''; }
@@ -216,7 +216,7 @@
   $('copy').addEventListener('click', function () { copyText($('out').value, $('copy')); });
   $('clr').addEventListener('click', function () {
     results = []; $('out').value = ''; edited = false; firstName = '';
-    if (!running) { queue = []; $('queue').innerHTML = ''; $('notice').hidden = true; }
+    gen++; queue = []; handled = 0; $('queue').innerHTML = ''; $('notice').hidden = true; // also drop a picture still being read
     say('', ''); update();
   });
 
@@ -304,7 +304,7 @@
     running = true; $('drop').setAttribute('aria-busy', 'true');
     var fails = [];
     while (queue.length) {
-      var job = queue.shift(), li = job.li, idx = ++handled, total = handled + queue.length;
+      var job = queue.shift(), li = job.li, idx = ++handled, total = handled + queue.length, g = gen;
       li.querySelector('small').textContent = 'Reading…';
       try {
         if (!window.Tesseract || !window.WebAssembly) throw new Error('This browser cannot run the text reader. Try an up-to-date Chrome, Edge, Firefox or Safari.');
@@ -325,6 +325,7 @@
           else if (angles.length > 1) base += 25;
         }
         img = null;
+        if (g !== gen) continue; // Clear was pressed while this one was being read
         var text = (best && best.text || '').trim();
         results.push({ name: job.file.name, text: text });
         if (!firstName) firstName = job.file.name.replace(/\.[^.]+$/, '') || 'image';
@@ -332,6 +333,7 @@
         li.querySelector('small').textContent = text ? 'Done' + (bestAngle ? ', turned ' + bestAngle + '°' : '') + ' · ' + Math.round(best.confidence) + '% sure' : 'No text found';
         if (!edited) render(); else { $('out').value += ($('out').value ? '\n\n' : '') + (($('names').checked && results.length > 1) ? '— ' + job.file.name + ' —\n' : '') + shape(text); update(); }
       } catch (e) {
+        if (g !== gen) continue;
         li.className = 'err'; li.querySelector('small').textContent = 'Failed';
         fails.push(job.file.name + ': ' + (e && e.message && !/^\d+$/.test(e.message) ? e.message : 'the text reader could not run on this device.'));
         say('bad', fails.join(' · ')); update();
