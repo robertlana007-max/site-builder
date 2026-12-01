@@ -200,17 +200,18 @@
         stack.forEach(function (s) { for (var j = s.from; j < s.from + s.n; j++) l[j].X = s.v + c[j]; });
       }
       function down(gi) {
-        var l = layers[gi], want = [];
+        var l = layers[gi], want = [], keys = [];
         l.forEach(function (b) {
-          var vals = [];
+          var vals = [], ks = [];
           b.mem.forEach(function (m) {
             var f = pf[m]; if (!f || !(f.a && inC[f.a] && gen[f.a] === gi - 1 || f.b && inC[f.b] && gen[f.b] === gi - 1)) return;
-            var sib = f.kids.filter(function (k) { return inC[k] && gen[k] === gi; }).sort(function (x, y) { return px(x) - px(y); }), r = sib.indexOf(m), k = sib.length;
-            vals.push(fx(f) + (r - (k - 1) / 2) * (CW + GAP) - b['o' + m]);
+            var sib = f.kids.filter(function (k) { return inC[k] && gen[k] === gi; }), r = sib.indexOf(m), k = sib.length;
+            vals.push(fx(f) + (r - (k - 1) / 2) * (CW + GAP) - b['o' + m]); ks.push(fx(f) + r * 0.001);
           });
           want.push(vals.length ? vals.reduce(function (s, v) { return s + v; }, 0) / vals.length : b.X);
+          keys.push(ks.length ? ks.reduce(function (s, v) { return s + v; }, 0) / ks.length : null);
         });
-        reorder(l, want);
+        reorder(l, want, keys);
       }
       function up(gi) {
         var l = layers[gi], want = [];
@@ -225,8 +226,10 @@
         });
         reorder(l, want);
       }
-      function reorder(l, want) {
-        var idx = l.map(function (b, i) { return i; }); idx.sort(function (a, b) { return (want[a] + l[a].w / 2) - (want[b] + l[b].w / 2) || a - b; });
+      function reorder(l, want, keys) {
+        // children are grouped by the family they hang from (in birth order); others go by where they want to be
+        var key = l.map(function (b, i) { return keys && keys[i] != null ? keys[i] : want[i] + l[i].w / 2; });
+        var idx = l.map(function (b, i) { return i; }); idx.sort(function (a, b) { return key[a] - key[b] || a - b; });
         var nl = idx.map(function (i) { return l[i]; }), nw = idx.map(function (i) { return want[i]; });
         for (var i = 0; i < l.length; i++) l[i] = nl[i];
         pav(l, nw);
