@@ -1,6 +1,11 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: tr
 module.exports = {
+"online-whiteboard":["online beyaz tahta","dijital tahta","çizim tahtası","sanal beyaz tahta"],
+"chart-maker":["grafik oluşturma","pasta grafik yapma","sütun grafik","çizgi grafik oluştur"],
+"image-to-svg":["resmi svg ye çevirme","png svg dönüştürme","resmi vektöre çevirme","logo vektör yapma"],
+"ocr-pdf":["pdf ocr","taranmış pdf metne çevirme","aranabilir pdf","pdf metin tanıma"],
+"pdf-to-excel":["pdf excel çevirme","pdf to excel dönüştürme","pdf tablo çıkarma","pdf den excele"],
 "meeting-minutes":["toplantı tutanağı","toplantı notları","tutanak şablonu","toplantı özeti"],
 "event-budget-planner":["düğün bütçesi","etkinlik bütçe planlayıcı","parti bütçesi","davetli başı maliyet"],
 "vehicle-service-tracker":["araç bakım takibi","yakıt tüketimi hesaplama","yağ değişimi hatırlatıcı","araç masrafları"],

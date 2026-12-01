@@ -1,0 +1,460 @@
+<style>
+.p2x-pv { margin-top: 16px; }
+.p2x-pv[hidden] { display: none; }
+.p2x-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
+.p2x-bar label { margin: 0; }
+.p2x-bar select { width: auto; min-width: 0; }
+.p2x-bar small { color: var(--muted); }
+.p2x-wrap { overflow: auto; max-height: 60vh; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); -webkit-overflow-scrolling: touch; }
+.p2x-t { border-collapse: collapse; font-size: 13.5px; min-width: 100%; }
+.p2x-t th, .p2x-t td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; white-space: pre-wrap; min-width: 5em; max-width: 320px; overflow-wrap: break-word; }
+.p2x-t thead th { position: sticky; top: 0; background: var(--bg); color: var(--muted); font-weight: 600; font-size: 12px; text-align: center; }
+.p2x-t th.rn { position: sticky; left: 0; background: var(--bg); color: var(--muted); font-weight: 600; font-size: 12px; text-align: right; }
+.p2x-t td.n { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; color: var(--accent); }
+.p2x-t tr.gap td { border-left-color: transparent; border-right-color: transparent; background: var(--bg); height: 10px; padding: 0; }
+.p2x-key { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.p2x-key b { color: var(--accent); font-weight: 600; }
+.p2x-msg a { font-weight: 700; }
+</style>
+<div class="drop" id="drop" tabindex="0" role="button"><b>Click or drop a PDF here</b>Tables are found and turned into an Excel sheet on your device. Nothing is uploaded.</div>
+<input type="file" id="file" accept="application/pdf,.pdf" hidden data-nomemo>
+<div class="fields">
+  <div><label for="pages">Pages</label><input type="text" id="pages" placeholder="All pages, or e.g. 1-3, 5" autocomplete="off" data-nomemo></div>
+  <div><label for="layout">Sheets</label><select id="layout"><option value="each">One sheet per page</option><option value="one">All pages in one sheet</option></select></div>
+  <div><label for="what">What to take</label><select id="what"><option value="all">Tables and the text around them</option><option value="tables">Tables only</option></select></div>
+  <div><label for="nums">Numbers in the PDF look like</label><select id="nums"><option value="auto">Find out automatically</option><option value=".">1,234.56 (decimal point)</option><option value=",">1.234,56 (decimal comma)</option><option value="text">Keep everything as text</option></select></div>
+  <div><label for="sep">CSV separator</label><select id="sep"><option value=",">Comma ,</option><option value=";">Semicolon ; (decimal-comma countries)</option><option value="tab">Tab</option></select></div>
+</div>
+<div class="checks">
+  <label><input type="checkbox" id="lines" checked>Use the table's border lines to find columns and rows</label>
+</div>
+<div class="btns">
+  <button class="btn" id="go" disabled>Find tables</button>
+  <a class="btn ghost" id="dl" hidden>Download Excel (.xlsx)</a>
+  <a class="btn ghost" id="dlcsv" hidden>Download CSV</a>
+  <button class="btn ghost" id="copy" hidden>Copy page as table</button>
+</div>
+<div class="notice" id="notice" hidden><div class="meter"><i id="bar"></i></div><p id="hint">Starting…</p></div>
+<p class="msg p2x-msg" id="msg"></p>
+<div class="p2x-pv" id="pv" hidden>
+  <div class="p2x-bar"><label for="pvpage">Preview</label><select id="pvpage" data-nomemo></select><small id="pvinfo"></small></div>
+  <div class="p2x-wrap"><table class="p2x-t" id="pvt"></table></div>
+  <p class="p2x-key"><b>Coloured numbers</b> are saved as real numbers you can add up in Excel. Everything else is saved as text.</p>
+</div>
+<script src="../assets/vendor/pdf.min.js"></script>
+<script src="../assets/vendor/xlsx/xlsx.full.min.js"></script>
+<script src="../assets/pdf-tools.js"></script>
+<script>
+(function () {
+  var file = null, pdf = null, result = null, csvUrl = null, busy = false;
+
+  function tell(t, pct) { $('notice').hidden = false; $('hint').textContent = t; $('bar').style.width = Math.max(0, Math.min(100, pct)) + '%'; }
+  function reset() { $('dl').hidden = $('dlcsv').hidden = $('copy').hidden = true; $('pv').hidden = true; result = null; }
+  function sayScan(pagesText) {
+    var m = $('msg'); m.className = 'msg bad'; m.textContent = '';
+    m.appendChild(document.createTextNode((pagesText || 'This PDF') + ' has no selectable text. It looks like a scan or a photo, so there are no table cells to read. Make it searchable first with the free '));
+    var a = document.createElement('a'); a.href = '../ocr-pdf/'; a.textContent = 'OCR PDF tool'; m.appendChild(a);
+    m.appendChild(document.createTextNode(', then bring the new PDF back here.'));
+  }
+
+  PT.drop(false, function (f) {
+    if (busy) return;
+    reset();
+    if (!PT.isPdf(f)) { file = null; pdf = null; $('go').disabled = true; PT.say('bad', '"' + f.name + '" is not a PDF. Choose a .pdf file.'); return; }
+    file = f; pdf = null; $('go').disabled = true; PT.say('', 'Opening ' + f.name + '…');
+    PT.render(f).then(function (d) {
+      if (file !== f) return;
+      pdf = d; $('go').disabled = false;
+      PT.say('', f.name + ' · ' + d.numPages + (d.numPages === 1 ? ' page' : ' pages') + '. Press Find tables.');
+    }).catch(function (e) { if (file === f) { file = null; PT.say('bad', e.message); } });
+  });
+  ['pages', 'layout', 'what', 'nums', 'sep', 'lines'].forEach(function (id) {
+    $(id).addEventListener('change', function () { if (result && !busy) { $('dl').hidden = $('dlcsv').hidden = true; PT.say('', 'Options changed. Press Find tables again to update the files.'); } });
+  });
+
+  // ---------------- reading text pieces ----------------
+  // Every piece of text on the page as { x0, x1, y (baseline from the top), size, text, rtl }.
+  async function textPieces(page, vp) {
+    var tc = await page.getTextContent(), out = [];
+    tc.items.forEach(function (it) {
+      if (!it.str || !it.str.trim()) return;
+      var t = pdfjsLib.Util.transform(vp.transform, it.transform);
+      var a = t[0], b = t[1], size = Math.hypot(t[2], t[3]) || Math.hypot(a, b);
+      if (!(size > 0) || a <= 0 || Math.abs(b) > Math.abs(a) * 0.15) return; // only text that reads left to right across the page
+      var scale = Math.hypot(a, b) / (Math.hypot(it.transform[0], it.transform[1]) || 1);
+      var w = (it.width || 0) * scale, str = it.str, x = t[4], y = t[5];
+      if (!(w > 0)) w = str.length * size * 0.5;
+      // a run of two or more spaces inside one piece is a gap between columns
+      var cw = w / str.length, re = /\S+(?: \S+)*/g, m;
+      while ((m = re.exec(str))) {
+        if (!/\s{2,}/.test(str)) { out.push({ x0: x, x1: x + w, y: y, size: size, text: str.trim(), rtl: it.dir === 'rtl' }); break; }
+        out.push({ x0: x + m.index * cw, x1: x + (m.index + m[0].length) * cw, y: y, size: size, text: m[0], rtl: it.dir === 'rtl' });
+      }
+    });
+    return out;
+  }
+  function median(a) { if (!a.length) return 10; var s = a.slice().sort(function (p, q) { return p - q; }); return s[s.length >> 1]; }
+  function joinText(list) {
+    var rtl = list.filter(function (c) { return c.rtl; }).length > list.length / 2;
+    list = list.slice().sort(function (p, q) { return rtl ? q.x1 - p.x1 : p.x0 - q.x0; });
+    return list.map(function (c) { return c.text; }).join(' ').replace(/\s+/g, ' ').trim();
+  }
+  // Group pieces into lines, then into "chunks" separated by clear gaps.
+  function makeRows(pieces) {
+    pieces.sort(function (p, q) { return p.y - q.y || p.x0 - q.x0; });
+    var rows = [];
+    pieces.forEach(function (p) {
+      var r = rows.length ? rows[rows.length - 1] : null;
+      if (r && Math.abs(p.y - r.y) <= Math.max(2, 0.45 * Math.max(r.size, p.size))) { r.items.push(p); r.size = Math.max(r.size, p.size); }
+      else rows.push({ y: p.y, size: p.size, items: [p] });
+    });
+    rows.forEach(function (r) {
+      r.items.sort(function (p, q) { return p.x0 - q.x0; });
+      var chunks = [], cur = null;
+      r.items.forEach(function (p) {
+        var gap = cur ? p.x0 - cur.x1 : 1e9;
+        if (cur && gap < 0.7 * Math.max(cur.size, p.size)) { cur.parts.push(p); cur.x1 = Math.max(cur.x1, p.x1); cur.size = Math.max(cur.size, p.size); }
+        else { cur = { x0: p.x0, x1: p.x1, size: p.size, parts: [p] }; chunks.push(cur); }
+      });
+      chunks.forEach(function (c) { c.text = joinText(c.parts); c.rtl = c.parts.some(function (p) { return p.rtl; }); });
+      r.chunks = chunks; r.top = r.y - r.size; r.bottom = r.y + r.size * 0.25;
+    });
+    return rows;
+  }
+
+  // ---------------- finding border lines in the drawn page ----------------
+  async function findLines(page, vp1, size) {
+    var s = Math.min(2, Math.sqrt(5e6 / (vp1.width * vp1.height))), vp = page.getViewport({ scale: s });
+    var c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    var x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: x, viewport: vp }).promise;
+    var W = c.width, H = c.height, d = x.getImageData(0, 0, W, H).data, dark = new Uint8Array(W * H), i;
+    for (i = 0; i < W * H; i++) dark[i] = (d[i * 4] * 299 + d[i * 4 + 1] * 587 + d[i * 4 + 2] * 114) / 1000 < 220 ? 1 : 0;
+    c.width = c.height = 0;
+    var maxThick = 4 * s, minH = Math.max(24, 2.2 * size) * s, minV = Math.max(14, 1.6 * size) * s;
+    function scan(horiz) {
+      var A = horiz ? H : W, B = horiz ? W : H, min = horiz ? minH : minV, runs = [];
+      for (var a = 0; a < A; a++) {
+        var start = -1;
+        for (var b = 0; b <= B; b++) {
+          var on = b < B && dark[horiz ? a * W + b : b * W + a];
+          if (on && start < 0) start = b;
+          else if (!on && start >= 0) { if (b - start >= min) runs.push({ a: a, b0: start, b1: b }); start = -1; }
+        }
+      }
+      // join runs on neighbouring pixel rows into one line, and drop filled areas (too thick to be a line)
+      var segs = [];
+      runs.forEach(function (r) {
+        for (var k = segs.length - 1; k >= 0; k--) {
+          var g = segs[k];
+          if (g.a1 < r.a - 1) continue;
+          if (g.a1 === r.a - 1 || g.a1 === r.a) {
+            var ov = Math.min(g.b1, r.b1) - Math.max(g.b0, r.b0);
+            if (ov > 0.8 * Math.max(g.b1 - g.b0, r.b1 - r.b0)) { g.a1 = r.a; g.b0 = Math.min(g.b0, r.b0); g.b1 = Math.max(g.b1, r.b1); return; }
+          }
+        }
+        segs.push({ a0: r.a, a1: r.a, b0: r.b0, b1: r.b1 });
+      });
+      // a real line has paper beside it on at least one side (gaps between white letters on a dark band do not)
+      function lightBeside(g, a) {
+        if (a < 0 || a >= A) return true;
+        var n = 0, tot = 0;
+        for (var b = g.b0; b < g.b1; b += 2) { tot++; if (!dark[horiz ? a * W + b : b * W + a]) n++; }
+        return n >= 0.6 * tot;
+      }
+      return segs.filter(function (g) { return g.a1 - g.a0 + 1 <= maxThick && (lightBeside(g, g.a0 - 2) || lightBeside(g, g.a1 + 2)); }).map(function (g) { return { at: (g.a0 + g.a1 + 1) / 2 / s, from: g.b0 / s, to: g.b1 / s }; });
+    }
+    var hz = scan(true), vt = scan(false);
+    // pieces of one vertical line (broken where it crosses others) become one line
+    vt.sort(function (p, q) { return p.at - q.at || p.from - q.from; });
+    var vm = [];
+    vt.forEach(function (v) {
+      var g = vm.filter(function (m) { return Math.abs(m.at - v.at) < 2.5 && v.from <= m.to + 3; })[0];
+      if (g) { g.to = Math.max(g.to, v.to); g.from = Math.min(g.from, v.from); } else vm.push({ at: v.at, from: v.from, to: v.to });
+    });
+    return { h: hz, v: vm };
+  }
+  // Areas surrounded by vertical border lines, with their column edges and (if ruled) row edges.
+  function grids(lines) {
+    var vs = lines.v.slice().sort(function (p, q) { return p.from - q.from; }), groups = [];
+    vs.forEach(function (v) {
+      var g = groups.filter(function (G) { var ov = Math.min(G.y1, v.to) - Math.max(G.y0, v.from); return ov > 0.5 * Math.min(G.y1 - G.y0, v.to - v.from); })[0];
+      if (g) { g.xs.push(v.at); g.y0 = Math.min(g.y0, v.from); g.y1 = Math.max(g.y1, v.to); } else groups.push({ y0: v.from, y1: v.to, xs: [v.at] });
+    });
+    return groups.map(function (g) {
+      g.xs.sort(function (p, q) { return p - q; });
+      var xs = []; g.xs.forEach(function (x) { if (!xs.length || x - xs[xs.length - 1] > 3) xs.push(x); });
+      g.xs = xs; g.x0 = xs[0]; g.x1 = xs[xs.length - 1];
+      var w = Math.max(20, g.x1 - g.x0), hs = [];
+      lines.h.forEach(function (h) {
+        if (h.at < g.y0 - 3 || h.at > g.y1 + 3) return;
+        if (Math.min(h.to, g.x1) - Math.max(h.from, g.x0) < 0.4 * w) return;
+        if (!hs.length || h.at - hs[hs.length - 1] > 3) hs.push(h.at);
+      });
+      hs.sort(function (p, q) { return p - q; });
+      g.hs = hs.length >= 3 ? hs : null;
+      return g;
+    });
+  }
+
+  // ---------------- building the grid of cells for one page ----------------
+  function colOf(seps, x) { var c = 0; while (c < seps.length && x > seps[c]) c++; return c; }
+  // Column edges from the gaps that every row leaves empty.
+  function gapSeps(rows) {
+    var x0 = Infinity, x1 = -Infinity;
+    rows.forEach(function (r) { r.chunks.forEach(function (c) { x0 = Math.min(x0, c.x0); x1 = Math.max(x1, c.x1); }); });
+    var step = 0.5, n = Math.ceil((x1 - x0) / step) + 1, cover = new Uint16Array(n), allow = rows.length >= 6 ? 1 : 0;
+    rows.forEach(function (r) { r.chunks.forEach(function (c) { for (var i = Math.floor((c.x0 - x0) / step); i < Math.ceil((c.x1 - x0) / step); i++) cover[i]++; }); });
+    var seps = [], start = -1;
+    for (var i = 0; i < n; i++) {
+      if (cover[i] <= allow) { if (start < 0) start = i; }
+      else if (start >= 0) { if ((i - start) * step >= 1.5 && start > 0) seps.push(x0 + (start + i) / 2 * step); start = -1; }
+    }
+    return seps;
+  }
+  function tableFrom(rows, seps, bands) {
+    var groups = [];
+    if (bands) {
+      rows.forEach(function (r) {
+        var mid = r.y - r.size * 0.35, b = 0; while (b < bands.length && mid > bands[b]) b++;
+        var g = groups.length && groups[groups.length - 1].band === b ? groups[groups.length - 1] : null;
+        if (g) g.rows.push(r); else groups.push({ band: b, rows: [r] });
+      });
+    } else rows.forEach(function (r) { groups.push({ rows: [r] }); });
+    var out = groups.map(function (g) {
+      var cells = [];
+      g.rows.forEach(function (r) {
+        r.chunks.forEach(function (c) {
+          var mid = (c.x0 + c.x1) / 2, k = colOf(seps, bands ? mid : c.x0 + Math.min(c.size, (c.x1 - c.x0) / 2));
+          (cells[k] = cells[k] || []).push(c);
+        });
+      });
+      var row = [];
+      for (var k = 0; k < cells.length; k++) row.push(cells[k] ? cells[k].map(function (c) { return c.text; }).join(' ') : '');
+      return row;
+    });
+    // drop columns that stay empty in every row
+    var width = Math.max.apply(null, out.map(function (r) { return r.length; }).concat([0])), keep = [];
+    for (var k = 0; k < width; k++) if (out.some(function (r) { return r[k]; })) keep.push(k);
+    return out.map(function (r) { return keep.map(function (k) { return r[k] || ''; }); });
+  }
+  // Returns [{ table: bool, rows: [[text…]] }…] in reading order.
+  function pageBlocks(rows, gridList) {
+    var blocks = [], i = 0;
+    function inGrid(r) { var mid = r.y - r.size * 0.35; return gridList.filter(function (g) { return mid >= g.y0 - 2 && mid <= g.y1 + 2; })[0]; }
+    while (i < rows.length) {
+      var r = rows[i], g = inGrid(r);
+      if (g) {
+        var list = [];
+        while (i < rows.length && inGrid(rows[i]) === g) list.push(rows[i++]);
+        var seps = g.xs.slice(), bands = g.hs ? g.hs.slice() : null;
+        // text to the left or right of the outer lines still gets its own column
+        var t = tableFrom(list, seps, bands);
+        blocks.push({ table: t.length > 1 || (t[0] && t[0].length > 1), rows: t });
+        continue;
+      }
+      if (r.chunks.length >= 2) {
+        var run = [r]; i++;
+        while (i < rows.length && !inGrid(rows[i])) {
+          var n = rows[i], prev = run[run.length - 1], near = n.y - prev.y < 2.6 * Math.max(n.size, prev.size);
+          if (!near) break;
+          if (n.chunks.length >= 2) { run.push(n); i++; continue; }
+          // one lonely piece inside a table (a wrapped cell) is kept when the table goes on after it
+          var nx = rows[i + 1];
+          if (nx && !inGrid(nx) && nx.chunks.length >= 2 && nx.y - n.y < 2.6 * Math.max(n.size, nx.size)) { run.push(n); i++; continue; }
+          break;
+        }
+        if (run.length >= 2) blocks.push({ table: true, rows: tableFrom(run, gapSeps(run), null) });
+        else blocks.push({ table: false, rows: [r.chunks.map(function (c) { return c.text; })] });
+        continue;
+      }
+      blocks.push({ table: false, rows: [r.chunks.map(function (c) { return c.text; })] });
+      i++;
+    }
+    return blocks;
+  }
+
+  // ---------------- numbers ----------------
+  var CUR = '[$€£¥₹₩₽₺₦₱฿₫₴₪₵₸₼৳₨]|R\\$|Rs\\.?|Rp\\.?|kr\\.?|zł|Kč|Fr\\.?|CHF|USD|EUR|GBP|INR|JPY|CNY|AUD|CAD|NZD|ZAR|NGN|KES|BRL|MXN|IDR|PKR|BDT|TRY|RUB|AED|SAR|EGP|PHP|MYR|SGD|THB|VND|KRW|PLN|SEK|NOK|DKK';
+  var curStart = new RegExp('^(' + CUR + ')\\s?'), curEnd = new RegExp('\\s?(' + CUR + ')$');
+  function decimalMark(texts) {
+    var comma = 0, dot = 0;
+    texts.forEach(function (t) {
+      t = t.replace(/[^\d.,\s  '’-]/g, '').trim();
+      if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(t) || /^-?\d{1,3}([\s  ]\d{3})+,\d+$/.test(t)) comma += 3;
+      else if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(t)) dot += 3;
+      else if (/^-?\d+,\d{1,2}$/.test(t)) comma++;
+      else if (/^-?\d+\.\d{1,2}$/.test(t)) dot++;
+      else if (/^-?\d{1,3}(\.\d{3}){2,}$/.test(t)) comma++;
+      else if (/^-?\d{1,3}(,\d{3}){2,}$/.test(t)) dot++;
+    });
+    return comma > dot ? ',' : '.';
+  }
+  // "1,234.50" -> { v: 1234.5, z: '#,##0.00' }, or null when the text is not a plain number
+  function toNumber(s, dec) {
+    var t = s.trim().replace(/[−‒–—﹣－]/g, '-'), neg = false, pct = false, cur = '', m;
+    if (!t || t.length > 40 || !/\d/.test(t)) return null;
+    if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1).trim(); }
+    if (/^-/.test(t)) { neg = !neg; t = t.slice(1).trim(); } else if (/^\+/.test(t)) t = t.slice(1).trim();
+    if ((m = t.match(curStart))) { cur = m[1]; t = t.slice(m[0].length); }
+    if (/^-/.test(t)) { neg = !neg; t = t.slice(1).trim(); }
+    if (!cur && (m = t.match(curEnd))) { cur = m[1]; t = t.slice(0, -m[0].length); }
+    if (/-$/.test(t)) { neg = !neg; t = t.slice(0, -1).trim(); }
+    if (/%$/.test(t)) { pct = true; t = t.slice(0, -1).trim(); }
+    var G = dec === ',' ? '[.\\s\\u00a0\\u202f\'’]' : '[,\\s\\u00a0\\u202f\'’]', D = dec === ',' ? ',' : '\\.';
+    var re = new RegExp('^(\\d{1,3}(?:' + G + '\\d{3})+|\\d+)?(?:' + D + '(\\d+))?$'), mm = t.match(re);
+    if (!mm || (!mm[1] && !mm[2])) return null;
+    var whole = (mm[1] || '0').replace(/\D/g, ''), frac = mm[2] || '';
+    if (!mm[2] && /^0\d/.test(mm[1])) return null; // 007, 01234: codes that must keep their zeros
+    if (whole.replace(/^0+/, '').length + frac.length > 15) return null; // too long to be kept exactly
+    var v = parseFloat(whole + (frac ? '.' + frac : ''));
+    if (neg) v = -v;
+    if (pct) v = v / 100;
+    var grouped = mm[1] && mm[1].length !== whole.length, places = Math.min(frac.length, 6);
+    var z = (grouped || cur ? '#,##0' : '0') + (places ? '.' + '0'.repeat(places) : '');
+    if (pct) z = '0' + (places ? '.' + '0'.repeat(places) : '') + '%';
+    else if (cur) z = (/^[A-Z]{3}$/.test(cur) ? '"' + cur + ' "' : '"' + cur + '"') + z;
+    else if (z === '0') z = null;
+    return { v: v, z: z };
+  }
+
+  // ---------------- main ----------------
+  $('go').addEventListener('click', async function () {
+    if (!pdf || busy) return;
+    var list;
+    try { list = $('pages').value.trim() ? PT.ranges($('pages').value, pdf.numPages) : Array.from({ length: pdf.numPages }, function (_, i) { return i; }); }
+    catch (e) { PT.say('bad', e.message); $('pages').focus(); return; }
+    busy = true; $('go').disabled = true; reset(); PT.say('', '');
+    var useLines = $('lines').checked, pages = [], empty = [], doc = file, t0 = performance.now();
+    try {
+      for (var k = 0; k < list.length; k++) {
+        tell('Reading page ' + (list[k] + 1) + ' (' + (k + 1) + ' of ' + list.length + ')…', k / list.length * 100);
+        var page = await pdf.getPage(list[k] + 1), vp = page.getViewport({ scale: 1 });
+        var pieces = await textPieces(page, vp);
+        if (pieces.length < 2) { empty.push(list[k] + 1); pages.push({ n: list[k] + 1, blocks: [] }); page.cleanup(); continue; }
+        var rows = makeRows(pieces), gl = [];
+        if (useLines) gl = grids(await findLines(page, vp, median(pieces.map(function (p) { return p.size; }))));
+        pages.push({ n: list[k] + 1, blocks: pageBlocks(rows, gl) });
+        page.cleanup();
+        if (k % 4 === 3) await new Promise(function (r) { setTimeout(r, 0); });
+      }
+      if (file !== doc) return;
+      $('notice').hidden = true;
+      if (empty.length === list.length) { sayScan(list.length === 1 && pdf.numPages > 1 ? 'Page ' + empty[0] : null); return; }
+      build(pages, empty, (performance.now() - t0) / 1000);
+    } catch (e) {
+      $('notice').hidden = true;
+      PT.say('bad', 'This PDF could not be read' + (e && e.message ? ': ' + e.message : '.') + ' Try fewer pages, or turn off the border lines option.');
+    } finally { busy = false; $('go').disabled = !pdf; }
+  });
+
+  function build(pages, empty, secs) {
+    var tablesOnly = $('what').value === 'tables', mode = $('nums').value, texts = [];
+    var sheets = pages.map(function (p) {
+      var rows = [];
+      var prevTable = null;
+      p.blocks.forEach(function (b) {
+        if (tablesOnly && !b.table) return;
+        if (rows.length && (b.table || prevTable)) rows.push([]);
+        b.rows.forEach(function (r) { rows.push(r); r.forEach(function (t) { if (t) texts.push(t); }); });
+        prevTable = b.table;
+      });
+      return { name: 'Page ' + p.n, n: p.n, rows: rows, tables: p.blocks.filter(function (b) { return b.table; }).length };
+    });
+    var dec = mode === 'text' ? null : mode === 'auto' ? decimalMark(texts) : mode;
+    sheets.forEach(function (s) { s.cells = s.rows.map(function (r) { return r.map(function (t) { var n = dec && t ? toNumber(t, dec) : null; return n ? { t: 'n', v: n.v, z: n.z, s: t } : { t: 's', v: t }; }); }); });
+    if ($('layout').value === 'one') {
+      var all = [];
+      sheets.forEach(function (s) { if (!s.cells.length) return; if (all.length) all.push([]); s.cells.forEach(function (r) { all.push(r); }); });
+      result = { sheets: [{ name: 'Tables', label: 'All pages', cells: all }], dec: dec };
+    } else result = { sheets: sheets.map(function (s) { return { name: s.name, label: 'Page ' + s.n, cells: s.cells }; }), dec: dec };
+    var tables = sheets.reduce(function (a, s) { return a + s.tables; }, 0);
+    var cellsN = result.sheets.reduce(function (a, s) { return a + s.cells.reduce(function (b, r) { return b + r.filter(function (c) { return c.v !== ''; }).length; }, 0); }, 0);
+    var numsN = result.sheets.reduce(function (a, s) { return a + s.cells.reduce(function (b, r) { return b + r.filter(function (c) { return c.t === 'n'; }).length; }, 0); }, 0);
+    if (!cellsN) {
+      PT.say('bad', tablesOnly ? 'No tables were found on ' + (pages.length === 1 ? 'this page' : 'these pages') + '. Choose "Tables and the text around them" to get all the text in rows and columns.' : 'No text was found on these pages.');
+      return;
+    }
+    writeFiles();
+    preview();
+    var note = (tables ? 'Found ' + tables + (tables === 1 ? ' table' : ' tables') : 'No ruled or lined-up tables found, so the text is laid out in rows') + ' on ' + pages.length + (pages.length === 1 ? ' page' : ' pages') + ' · ' + cellsN + ' cells, ' + numsN + ' numbers' + (dec ? ' (decimal ' + (dec === ',' ? 'comma' : 'point') + ')' : '') + ' · ' + secs.toFixed(1) + ' s';
+    if (empty.length) note += '. Page' + (empty.length > 1 ? 's ' : ' ') + empty.join(', ') + ' had no text (scanned?) and ' + (empty.length > 1 ? 'were' : 'was') + ' left empty: use the OCR PDF tool for those.';
+    PT.say('ok', note);
+  }
+
+  function sheetOf(cells) {
+    var ws = {}, maxC = 0, widths = [];
+    cells.forEach(function (r, R) {
+      r.forEach(function (c, C) {
+        if (c.v === '' || c.v == null) return;
+        var cell = c.t === 'n' ? { t: 'n', v: c.v } : { t: 's', v: String(c.v) };
+        if (c.z) cell.z = c.z;
+        ws[XLSX.utils.encode_cell({ r: R, c: C })] = cell;
+        maxC = Math.max(maxC, C);
+        widths[C] = Math.max(widths[C] || 6, Math.min(60, String(c.s || c.v).length + 2));
+      });
+    });
+    ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(0, cells.length - 1), c: maxC } });
+    ws['!cols'] = widths.map(function (w) { return { wch: w || 8 }; });
+    return ws;
+  }
+  function csvOf(sheets, sep, dec) {
+    var lines = [];
+    sheets.forEach(function (s, i) {
+      if (i && lines.length) lines.push('');
+      s.cells.forEach(function (r) {
+        lines.push(r.map(function (c) {
+          var v = c.t === 'n' ? String(c.v) : String(c.v == null ? '' : c.v);
+          if (c.t === 'n' && dec === ',' && sep !== ',') v = v.replace('.', ',');
+          return /["\n\r]/.test(v) || v.indexOf(sep) >= 0 || /^\s|\s$/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+        }).join(sep));
+      });
+    });
+    return '﻿' + lines.join('\r\n') + '\r\n';
+  }
+  function writeFiles() {
+    var wb = XLSX.utils.book_new();
+    result.sheets.forEach(function (s) { XLSX.utils.book_append_sheet(wb, sheetOf(s.cells), s.name.slice(0, 31)); });
+    var data = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+    var base = PT.base(file.name) || 'tables';
+    PT.done(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), base + '.xlsx');
+    var sep = $('sep').value === 'tab' ? '\t' : $('sep').value;
+    if (csvUrl) URL.revokeObjectURL(csvUrl);
+    csvUrl = URL.createObjectURL(new Blob([csvOf(result.sheets, sep, result.dec)], { type: 'text/csv;charset=utf-8' }));
+    $('dlcsv').href = csvUrl; $('dlcsv').download = base + ($('sep').value === 'tab' ? '.tsv' : '.csv'); $('dlcsv').hidden = false;
+    $('dlcsv').textContent = result.sheets.length > 1 ? 'Download CSV (all pages)' : 'Download CSV';
+    $('copy').hidden = false;
+  }
+  function preview() {
+    $('pvpage').innerHTML = '';
+    result.sheets.forEach(function (s, i) { var o = document.createElement('option'); o.value = i; o.textContent = s.label + ' (' + s.cells.length + ' rows)'; $('pvpage').appendChild(o); });
+    $('pvpage').parentNode.querySelector('label').hidden = false;
+    $('pv').hidden = false; showSheet(0);
+  }
+  function colName(c) { var s = ''; c++; while (c) { var m = (c - 1) % 26; s = String.fromCharCode(65 + m) + s; c = (c - 1 - m) / 26; } return s; }
+  function showSheet(i) {
+    var s = result.sheets[i], t = $('pvt'), max = 300, width = Math.max.apply(null, s.cells.map(function (r) { return r.length; }).concat([1]));
+    t.innerHTML = '';
+    var head = t.createTHead().insertRow(), th = document.createElement('th'); head.appendChild(th);
+    for (var c = 0; c < width; c++) { th = document.createElement('th'); th.textContent = colName(c); head.appendChild(th); }
+    var body = t.createTBody();
+    s.cells.slice(0, max).forEach(function (r, R) {
+      var tr = body.insertRow(), rn = document.createElement('th'); rn.className = 'rn'; rn.textContent = R + 1; tr.appendChild(rn);
+      if (!r.length) tr.className = 'gap';
+      for (var c = 0; c < width; c++) {
+        var td = tr.insertCell(), cell = r[c];
+        if (cell && cell.v !== '') { td.textContent = cell.t === 'n' ? cell.s : cell.v; if (cell.t === 'n') { td.className = 'n'; td.title = 'Number: ' + cell.v; } }
+        if (!/[A-Za-z0-9]/.test(td.textContent) && /[֐-ࣿ]/.test(td.textContent)) td.dir = 'rtl';
+      }
+    });
+    $('pvinfo').textContent = s.cells.length > max ? 'Showing the first ' + max + ' of ' + s.cells.length + ' rows' : '';
+  }
+  $('pvpage').addEventListener('change', function () { if (result) showSheet(+$('pvpage').value); });
+  $('copy').addEventListener('click', function () {
+    if (!result) return;
+    var s = result.sheets[+$('pvpage').value || 0];
+    copyText(s.cells.map(function (r) { return r.map(function (c) { return String(c.t === 'n' ? c.s : c.v).replace(/[\t\n]/g, ' '); }).join('\t'); }).join('\n'), $('copy'));
+  });
+})();
+</script>

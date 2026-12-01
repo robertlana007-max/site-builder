@@ -1,6 +1,11 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: ja
 module.exports = {
+"online-whiteboard":["オンライン ホワイトボード","ホワイトボード アプリ","お絵かきボード","デジタル ホワイトボード"],
+"chart-maker":["グラフ作成","円グラフ 作成","棒グラフ 作成 無料","グラフ メーカー"],
+"image-to-svg":["画像 svg 変換","png svg 変換","画像 ベクター化","ロゴ ベクター化"],
+"ocr-pdf":["pdf ocr","pdf 文字認識","スキャンpdf 検索可能","pdf テキスト化"],
+"pdf-to-excel":["pdf エクセル 変換","pdf 表 抽出","pdf excel 変換 無料","pdf csv 変換"],
 "meeting-minutes":["議事録","議事録 テンプレート","会議メモ","アクションアイテム"],
 "event-budget-planner":["結婚式 予算","イベント 予算管理","パーティー 予算","ゲスト 一人当たり 費用"],
 "vehicle-service-tracker":["車 メンテナンス記録","燃費 記録","オイル交換 リマインダー","車 維持費"],

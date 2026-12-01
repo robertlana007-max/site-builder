@@ -1,0 +1,785 @@
+<style>
+.wb { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.wb:fullscreen { border-radius: 0; display: flex; flex-direction: column; height: 100vh; }
+.wb:fullscreen .wb-stage { flex: 1; height: auto; }
+.wb-bar { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; padding: 6px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.wb-grp { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }
+.wb-sep { width: 1px; height: 26px; background: var(--line); margin: 0 2px; }
+.wb-b { width: 38px; height: 38px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; font: 600 13px/1 inherit; font-family: inherit; touch-action: manipulation; }
+.wb-b:hover { background: var(--surface); border-color: var(--line); }
+.wb-b[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.wb-b[disabled] { opacity: .35; cursor: default; background: none; border-color: transparent; }
+.wb-b svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wb-sw { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; touch-action: manipulation; }
+.wb-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
+.wb-col { width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; cursor: pointer; overflow: hidden; }
+.wb-size { width: 90px; }
+.wb-zoom { min-width: 48px; font-variant-numeric: tabular-nums; font-size: 12.5px; width: auto; padding: 0 6px; }
+.wb-stage { position: relative; height: 68vh; min-height: 340px; max-height: 820px; touch-action: none; overflow: hidden; background: #fff; }
+.wb-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.wb-ed { position: absolute; margin: 0; padding: 0; border: 1px dashed #4c6ef5; background: rgba(255,255,255,.6); outline: none; resize: none; overflow: hidden; line-height: 1.25; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif; white-space: pre; z-index: 2; min-width: 20px; color: #000; }
+.wb-ed.note { background: transparent; white-space: pre-wrap; border-color: transparent; }
+.wb-ed[hidden] { display: none; }
+.wb-sel { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px; border-top: 1px solid var(--line); background: var(--bg); font-size: 13.5px; }
+.wb-sel[hidden] { display: none; }
+.wb-sel .btn { min-height: 34px; padding: 4px 10px; font-size: 13.5px; }
+.wb-hint { position: absolute; left: 10px; bottom: 8px; font-size: 12.5px; color: #6b6f76; pointer-events: none; background: rgba(255,255,255,.85); padding: 2px 8px; border-radius: 6px; max-width: calc(100% - 20px); }
+.wb-boards { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 14px 0 4px; }
+.wb-boards > div { flex: 1 1 180px; }
+.wb-boards .btn { min-height: 44px; }
+</style>
+<div class="wb" id="wb">
+  <div class="wb-bar" role="toolbar" aria-label="Whiteboard tools">
+    <div class="wb-grp" id="tools">
+      <button class="wb-b" data-tool="select" title="Select and move (V)" aria-label="Select and move"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg></button>
+      <button class="wb-b" data-tool="hand" title="Move around the board (hold Space)" aria-label="Pan"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5V4a1.5 1.5 0 0 1 3 0v8M14 11.5V5.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6 7-2.5 0-4-1.2-5.5-3.5L3.8 15a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg></button>
+      <button class="wb-b" data-tool="pen" title="Pen (P)" aria-label="Pen"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/></svg></button>
+      <button class="wb-b" data-tool="hl" title="Highlighter (H)" aria-label="Highlighter"><svg viewBox="0 0 24 24"><path d="M9 15l-3 3h5l1.5-1.5M9 15l7.5-10.5 3 3L12 15z"/><path d="M4 21h16" opacity=".5"/></svg></button>
+      <button class="wb-b" data-tool="eraser" title="Eraser (E)" aria-label="Eraser"><svg viewBox="0 0 24 24"><path d="M16 4l5 5-10 10H6l-3-3z"/><path d="M11 9l5 5M6 19h14"/></svg></button>
+      <button class="wb-b" data-tool="line" title="Line (L)" aria-label="Line"><svg viewBox="0 0 24 24"><path d="M5 19L19 5"/></svg></button>
+      <button class="wb-b" data-tool="arrow" title="Arrow (A)" aria-label="Arrow"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M11 5h8v8"/></svg></button>
+      <button class="wb-b" data-tool="rect" title="Rectangle (R)" aria-label="Rectangle"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg></button>
+      <button class="wb-b" data-tool="ellipse" title="Ellipse (O)" aria-label="Ellipse"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></svg></button>
+      <button class="wb-b" data-tool="text" title="Text (T)" aria-label="Text"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg></button>
+      <button class="wb-b" data-tool="note" title="Sticky note (N)" aria-label="Sticky note"><svg viewBox="0 0 24 24"><path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/></svg></button>
+    </div>
+    <span class="wb-sep"></span>
+    <div class="wb-grp" id="swatches" aria-label="Colour"></div>
+    <input type="color" class="wb-col" id="col" value="#1e1e1e" aria-label="Any colour" title="Any colour" data-nomemo>
+    <span class="wb-sep"></span>
+    <label class="wb-grp" style="margin:0;font-weight:400;font-size:13px" title="Size of the pen, eraser and text">Size <input type="range" class="wb-size" id="size" min="1" max="10" value="3" data-nomemo></label>
+    <button class="wb-b" id="fill" title="Fill shapes" aria-label="Fill shapes" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5" fill="currentColor" fill-opacity=".35"/></svg></button>
+    <span class="wb-sep"></span>
+    <div class="wb-grp">
+      <button class="wb-b" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button class="wb-b" id="redo" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    </div>
+    <span class="wb-sep"></span>
+    <div class="wb-grp">
+      <button class="wb-b" id="zout" title="Zoom out (−)" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M20 20l-4-4"/></svg></button>
+      <button class="wb-b wb-zoom" id="zlab" title="Fit everything on screen (Shift+1)" aria-label="Fit to screen">100%</button>
+      <button class="wb-b" id="zin" title="Zoom in (+)" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M20 20l-4-4"/></svg></button>
+      <button class="wb-b" id="bgBtn" title="Background: grid, dots or plain" aria-label="Change background"><svg viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M9 4v16M15 4v16"/></svg></button>
+      <button class="wb-b" id="full" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+  </div>
+  <div class="wb-stage" id="stage">
+    <canvas id="cv" aria-label="Whiteboard drawing area"></canvas>
+    <textarea id="ed" class="wb-ed" hidden data-nomemo aria-label="Text" spellcheck="true"></textarea>
+    <div class="wb-hint" id="hint"></div>
+  </div>
+  <div class="wb-sel" id="selbar" hidden>
+    <span id="selinfo"></span>
+    <button class="btn ghost" id="sDup">Duplicate</button>
+    <button class="btn ghost" id="sFront">To front</button>
+    <button class="btn ghost" id="sBack">To back</button>
+    <button class="btn ghost" id="sColor">Use current colour</button>
+    <button class="btn ghost danger" id="sDel">Delete</button>
+  </div>
+</div>
+<div class="wb-boards">
+  <div><label for="boards">Board</label><select id="boards" data-nomemo></select></div>
+  <div><label for="bname">Board name</label><input type="text" id="bname" maxlength="80" data-nomemo autocomplete="off"></div>
+  <button class="btn ghost" id="newB">New board</button>
+  <button class="btn ghost danger" id="delB">Delete board</button>
+</div>
+<div class="btns">
+  <button class="btn" id="exPng">Download PNG</button>
+  <button class="btn ghost" id="exSvg">Download SVG</button>
+  <button class="btn ghost" id="exPdf">Download PDF</button>
+  <button class="btn ghost" id="print">Print</button>
+  <button class="btn ghost" id="backup">Back up all boards</button>
+  <button class="btn ghost" id="restore">Restore backup</button>
+  <button class="btn ghost danger" id="clearB">Clear board</button>
+  <input type="file" id="rfile" accept=".json,application/json" hidden data-nomemo>
+</div>
+<p class="msg" id="msg">Your boards are saved only in this browser on this device. Nothing is uploaded.</p>
+<script src="../assets/vendor/pdf-lib.min.js"></script>
+<script>
+(function () {
+  var SLUG = 'gtn-online-whiteboard', FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif';
+  var COLS = ['#1e1e1e', '#e03131', '#f08c00', '#2f9e44', '#1971c2', '#7048e8', '#ffffff'];
+  var SIZES = [1.5, 2.5, 3.5, 5, 7, 10, 14, 20, 28, 40];
+  var stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d'), ed = $('ed');
+  var board = null, items = [], view = { x: 0, y: 0, z: 1 }, sel = [], tool = 'pen', colour = COLS[0], fillOn = false;
+  var hist = [], hidx = -1, dpr = 1, W = 0, H = 0;
+  function say(cls, t) { $('msg').className = 'msg ' + (cls || ''); $('msg').textContent = t || ''; }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function sizeVal() { return SIZES[(+$('size').value || 3) - 1]; }
+  function textSize() { return 12 + (+$('size').value || 3) * 6; }
+
+  // ---------------- storage (IndexedDB, with memory fallback) ----------------
+  var db = null, memory = {}, saveTimer = 0;
+  function openDb() {
+    return new Promise(function (res) {
+      try {
+        var r = indexedDB.open(SLUG, 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore('boards', { keyPath: 'id' }); };
+        r.onsuccess = function () { db = r.result; res(); };
+        r.onerror = r.onblocked = function () { res(); };
+      } catch (e) { res(); }
+    });
+  }
+  function tx(mode, fn) {
+    return new Promise(function (res, rej) {
+      if (!db) { res(fn(null)); return; }
+      var t = db.transaction('boards', mode), st = t.objectStore('boards'), out = fn(st);
+      t.oncomplete = function () { res(out && out.result !== undefined ? out.result : out); }; t.onerror = function () { rej(t.error); };
+    });
+  }
+  function allBoards() { return db ? tx('readonly', function (st) { return st.getAll(); }) : Promise.resolve(Object.keys(memory).map(function (k) { return memory[k]; })); }
+  function putBoard(b) { if (!db) { memory[b.id] = JSON.parse(JSON.stringify(b)); return Promise.resolve(); } return tx('readwrite', function (st) { st.put(b); }); }
+  function delBoard(id) { if (!db) { delete memory[id]; return Promise.resolve(); } return tx('readwrite', function (st) { st.delete(id); }); }
+  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); }
+  function saveNow() {
+    clearTimeout(saveTimer); saveTimer = 0;
+    if (!board) return Promise.resolve();
+    board.items = items; board.view = { x: view.x, y: view.y, z: view.z }; board.updated = Date.now();
+    return putBoard(board).catch(function () { say('bad', 'Could not save: this browser\'s storage is full or switched off. Download a backup to keep your work.'); });
+  }
+  window.addEventListener('pagehide', function () { if (saveTimer) saveNow(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && saveTimer) saveNow(); });
+
+  function newBoard(name) { return { id: uid(), name: name || 'Board ' + new Date().toLocaleDateString(), items: [], view: { x: 0, y: 0, z: 1 }, bg: 'grid', updated: Date.now() }; }
+  function refreshList() {
+    return allBoards().then(function (list) {
+      list.sort(function (a, b) { return b.updated - a.updated; });
+      $('boards').innerHTML = '';
+      list.forEach(function (b) { var o = document.createElement('option'); o.value = b.id; o.textContent = (b.name || 'Untitled') + ' (' + (b.items || []).length + ')'; $('boards').appendChild(o); });
+      if (board) $('boards').value = board.id;
+      $('delB').disabled = list.length < 1;
+      return list;
+    });
+  }
+  function load(b) {
+    board = b; items = Array.isArray(b.items) ? b.items : []; sel = []; closeEditor(true);
+    view = b.view && isFinite(b.view.z) ? { x: +b.view.x || 0, y: +b.view.y || 0, z: Math.max(0.1, Math.min(8, +b.view.z || 1)) } : { x: 0, y: 0, z: 1 };
+    $('bname').value = b.name || '';
+    cache = {}; hist = [JSON.stringify(items)]; hidx = 0; syncUndo();
+    try { localStorage.setItem(SLUG, b.id); } catch (e) {}
+    redraw(); selUi();
+  }
+  $('boards').addEventListener('change', function () {
+    var id = $('boards').value;
+    saveNow().then(allBoards).then(function (list) { var b = list.filter(function (x) { return x.id === id; })[0]; if (b) { load(b); refreshList(); } });
+  });
+  $('bname').addEventListener('input', function () { if (!board) return; board.name = $('bname').value.trim() || 'Untitled'; saveSoon(); clearTimeout(nameT); nameT = setTimeout(refreshList, 600); });
+  var nameT = 0;
+  $('newB').addEventListener('click', function () {
+    saveNow().then(function () { var b = newBoard('Board ' + ($('boards').options.length + 1)); return putBoard(b).then(function () { load(b); setTool('pen'); return refreshList(); }); }).then(function () { say('ok', 'New board ready. Your other boards are in the Board list.'); });
+  });
+  $('delB').addEventListener('click', function () {
+    if (!board || !confirm('Delete the board "' + (board.name || 'Untitled') + '" and everything on it? This cannot be undone.')) return;
+    var gone = board.id; board = null;
+    delBoard(gone).then(allBoards).then(function (list) {
+      list.sort(function (a, b) { return b.updated - a.updated; });
+      var next = list[0] || newBoard('Board 1');
+      return (list[0] ? Promise.resolve() : putBoard(next)).then(function () { load(next); return refreshList(); });
+    }).then(function () { say('ok', 'Board deleted.'); });
+  });
+  $('clearB').addEventListener('click', function () {
+    if (!items.length) return;
+    if (!confirm('Remove everything from this board? You can still press Undo straight after.')) return;
+    items = []; sel = []; commit(); selUi();
+  });
+
+  // ---------------- view ----------------
+  function resize() {
+    var r = stage.getBoundingClientRect(); dpr = Math.min(3, window.devicePixelRatio || 1);
+    W = Math.max(1, r.width); H = Math.max(1, r.height);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    redraw();
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+  function toWorld(sx, sy) { return { x: (sx - view.x) / view.z, y: (sy - view.y) / view.z }; }
+  function zoomAt(f, sx, sy) {
+    var nz = Math.max(0.1, Math.min(8, view.z * f)), w = toWorld(sx, sy);
+    view.z = nz; view.x = sx - w.x * nz; view.y = sy - w.y * nz;
+    $('zlab').textContent = Math.round(nz * 100) + '%'; positionEditor(); redraw(); saveSoon();
+  }
+  function fit() {
+    var b = boundsOf(items);
+    if (!b) { view = { x: W / 2, y: H / 2, z: 1 }; }
+    else {
+      var z = Math.max(0.1, Math.min(2, Math.min((W - 60) / Math.max(1, b.x1 - b.x0), (H - 60) / Math.max(1, b.y1 - b.y0))));
+      view = { z: z, x: W / 2 - (b.x0 + b.x1) / 2 * z, y: H / 2 - (b.y0 + b.y1) / 2 * z };
+    }
+    $('zlab').textContent = Math.round(view.z * 100) + '%'; positionEditor(); redraw(); saveSoon();
+  }
+  $('zin').addEventListener('click', function () { zoomAt(1.25, W / 2, H / 2); });
+  $('zout').addEventListener('click', function () { zoomAt(0.8, W / 2, H / 2); });
+  $('zlab').addEventListener('click', fit);
+  $('bgBtn').addEventListener('click', function () { if (!board) return; board.bg = { grid: 'dots', dots: 'plain', plain: 'grid' }[board.bg || 'grid']; redraw(); saveSoon(); hintFor('Background: ' + board.bg); });
+  $('full').addEventListener('click', function () {
+    var el = $('wb');
+    if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(function () { say('bad', 'Full screen is not available in this browser.'); });
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen(); else say('bad', 'Full screen is not available in this browser.');
+  });
+
+  // ---------------- geometry of items ----------------
+  var cache = {}; // id -> { path, bounds } for pen strokes
+  function strokePath(it) {
+    var c = cache[it.id]; if (c && c.n === it.pts.length) return c;
+    var p = it.pts, n = p.length / 3, pts = [];
+    for (var i = 0; i < n; i++) pts.push({ x: p[i * 3], y: p[i * 3 + 1], r: Math.max(0.3, it.w * (it.pr ? 0.35 + 1.3 * p[i * 3 + 2] : 1) / 2) });
+    // light smoothing of the points and the widths
+    if (pts.length > 2) pts = pts.map(function (q, i) { if (!i || i === pts.length - 1) return q; var a = pts[i - 1], b = pts[i + 1]; return { x: (a.x + 2 * q.x + b.x) / 4, y: (a.y + 2 * q.y + b.y) / 4, r: (a.r + 2 * q.r + b.r) / 4 }; });
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, d;
+    pts.forEach(function (q) { x0 = Math.min(x0, q.x - q.r); y0 = Math.min(y0, q.y - q.r); x1 = Math.max(x1, q.x + q.r); y1 = Math.max(y1, q.y + q.r); });
+    var f = function (v) { return Math.round(v * 100) / 100; };
+    if (pts.length === 1) { var q = pts[0]; d = 'M' + f(q.x - q.r) + ' ' + f(q.y) + 'a' + f(q.r) + ' ' + f(q.r) + ' 0 1 0 ' + f(2 * q.r) + ' 0a' + f(q.r) + ' ' + f(q.r) + ' 0 1 0 ' + f(-2 * q.r) + ' 0Z'; }
+    else {
+      var L = [], R = [];
+      pts.forEach(function (q, i) {
+        var a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+        L.push([q.x + nx * q.r, q.y + ny * q.r]); R.push([q.x - nx * q.r, q.y - ny * q.r]);
+      });
+      var e = pts[pts.length - 1], s = pts[0];
+      d = 'M' + f(L[0][0]) + ' ' + f(L[0][1]);
+      for (i = 1; i < L.length; i++) d += 'L' + f(L[i][0]) + ' ' + f(L[i][1]);
+      d += 'A' + f(e.r) + ' ' + f(e.r) + ' 0 0 1 ' + f(R[R.length - 1][0]) + ' ' + f(R[R.length - 1][1]);
+      for (i = R.length - 2; i >= 0; i--) d += 'L' + f(R[i][0]) + ' ' + f(R[i][1]);
+      d += 'A' + f(s.r) + ' ' + f(s.r) + ' 0 0 1 ' + f(L[0][0]) + ' ' + f(L[0][1]) + 'Z';
+    }
+    c = cache[it.id] = { n: it.pts.length, d: d, p2: null, b: { x0: x0, y0: y0, x1: x1, y1: y1 } };
+    return c;
+  }
+  function hlPath(it) {
+    var p = it.pts, f = function (v) { return Math.round(v * 100) / 100; }, d = 'M' + f(p[0]) + ' ' + f(p[1]);
+    if (p.length === 3) return d + 'l0.01 0';
+    for (var i = 3; i < p.length; i += 3) {
+      if (i + 3 < p.length) d += 'Q' + f(p[i]) + ' ' + f(p[i + 1]) + ' ' + f((p[i] + p[i + 3]) / 2) + ' ' + f((p[i + 1] + p[i + 4]) / 2);
+      else d += 'L' + f(p[i]) + ' ' + f(p[i + 1]);
+    }
+    return d;
+  }
+  function wrap(text, size, maxW) {
+    ctx.font = size + 'px ' + FONT;
+    var out = [];
+    String(text).split('\n').forEach(function (para) {
+      if (maxW == null) { out.push(para); return; }
+      var words = para.split(/(\s+)/), line = '';
+      words.forEach(function (w) {
+        if (ctx.measureText(line + w).width <= maxW || !line.trim()) {
+          if (!line && ctx.measureText(w).width > maxW) { // a very long word: break it
+            var part = ''; Array.from(w).forEach(function (ch) { if (ctx.measureText(part + ch).width > maxW && part) { out.push(part); part = ''; } part += ch; }); line = part; return;
+          }
+          line += w;
+        } else { out.push(line.replace(/\s+$/, '')); line = w.trim() ? w : ''; }
+      });
+      out.push(line.replace(/\s+$/, ''));
+    });
+    return out;
+  }
+  function textBox(it) {
+    var lines = String(it.s || '').split('\n'), w = 0; ctx.font = it.size + 'px ' + FONT;
+    lines.forEach(function (l) { w = Math.max(w, ctx.measureText(l).width); });
+    return { x0: it.x, y0: it.y, x1: it.x + Math.max(10, w), y1: it.y + lines.length * it.size * 1.25 };
+  }
+  function bounds(it) {
+    if (it.t === 'pen') return strokePath(it).b;
+    if (it.t === 'hl') { var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, h = it.w / 2; for (var i = 0; i < it.pts.length; i += 3) { x0 = Math.min(x0, it.pts[i]); x1 = Math.max(x1, it.pts[i]); y0 = Math.min(y0, it.pts[i + 1]); y1 = Math.max(y1, it.pts[i + 1]); } return { x0: x0 - h, y0: y0 - h, x1: x1 + h, y1: y1 + h }; }
+    if (it.t === 'text') return textBox(it);
+    if (it.t === 'note') return { x0: it.x, y0: it.y, x1: it.x + it.w, y1: it.y + it.h };
+    var pad = it.w / 2 + (it.t === 'arrow' ? arrowLen(it) : 0);
+    return { x0: Math.min(it.x1, it.x2) - pad, y0: Math.min(it.y1, it.y2) - pad, x1: Math.max(it.x1, it.x2) + pad, y1: Math.max(it.y1, it.y2) + pad };
+  }
+  function boundsOf(list) {
+    if (!list.length) return null;
+    var b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    list.forEach(function (it) { var q = bounds(it); b.x0 = Math.min(b.x0, q.x0); b.y0 = Math.min(b.y0, q.y0); b.x1 = Math.max(b.x1, q.x1); b.y1 = Math.max(b.y1, q.y1); });
+    return b;
+  }
+  function arrowLen(it) { return Math.max(10, it.w * 3.2); }
+  function arrowHead(it) {
+    var a = Math.atan2(it.y2 - it.y1, it.x2 - it.x1), L = arrowLen(it), s = 0.45;
+    return [[it.x2 - L * Math.cos(a - s), it.y2 - L * Math.sin(a - s)], [it.x2, it.y2], [it.x2 - L * Math.cos(a + s), it.y2 - L * Math.sin(a + s)]];
+  }
+  function segDist(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
+    return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+  }
+  function hits(it, x, y, tol) {
+    var b = bounds(it);
+    if (x < b.x0 - tol || x > b.x1 + tol || y < b.y0 - tol || y > b.y1 + tol) return false;
+    if (it.t === 'text' || it.t === 'note') return true;
+    if (it.t === 'pen' || it.t === 'hl') {
+      var p = it.pts, r = (it.t === 'hl' ? it.w / 2 : it.w * (it.pr ? 0.8 : 0.5)) + tol;
+      if (p.length === 3) return Math.hypot(x - p[0], y - p[1]) <= r;
+      for (var i = 3; i < p.length; i += 3) if (segDist(x, y, p[i - 3], p[i - 2], p[i], p[i + 1]) <= r) return true;
+      return false;
+    }
+    var w = it.w / 2 + tol;
+    if (it.t === 'line' || it.t === 'arrow') return segDist(x, y, it.x1, it.y1, it.x2, it.y2) <= w;
+    var x0 = Math.min(it.x1, it.x2), x1 = Math.max(it.x1, it.x2), y0 = Math.min(it.y1, it.y2), y1 = Math.max(it.y1, it.y2);
+    if (it.t === 'rect') {
+      if (it.fill && x >= x0 && x <= x1 && y >= y0 && y <= y1) return true;
+      return (Math.abs(x - x0) <= w || Math.abs(x - x1) <= w) && y >= y0 - w && y <= y1 + w || (Math.abs(y - y0) <= w || Math.abs(y - y1) <= w) && x >= x0 - w && x <= x1 + w;
+    }
+    if (it.t === 'ellipse') {
+      var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = Math.max(1, (x1 - x0) / 2), ry = Math.max(1, (y1 - y0) / 2), k = Math.hypot((x - cx) / rx, (y - cy) / ry);
+      if (it.fill && k <= 1) return true;
+      return Math.abs(k - 1) * Math.min(rx, ry) <= w;
+    }
+    return false;
+  }
+  function topAt(x, y) { var tol = 6 / view.z; for (var i = items.length - 1; i >= 0; i--) if (hits(items[i], x, y, tol)) return items[i]; return null; }
+  function noteFill(c) {
+    if (!c || c === '#1e1e1e' || c === '#ffffff') return '#fff3a3';
+    var n = parseInt(c.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255, m = function (v) { return Math.round(v + (255 - v) * 0.68); };
+    return '#' + ((1 << 24) + (m(r) << 16) + (m(g) << 8) + m(b)).toString(16).slice(1);
+  }
+  function tint(c) { return c + '40'; }
+
+  // ---------------- drawing ----------------
+  function paintItem(x, it, editing) {
+    if (it.t === 'pen') { var c = strokePath(it); if (!c.p2) c.p2 = new Path2D(c.d); x.fillStyle = it.c; x.fill(c.p2); return; }
+    if (it.t === 'hl') { x.save(); x.globalAlpha = 0.38; x.strokeStyle = it.c; x.lineWidth = it.w; x.lineCap = 'round'; x.lineJoin = 'round'; x.stroke(new Path2D(hlPath(it))); x.restore(); return; }
+    if (it.t === 'text') {
+      if (editing) return;
+      x.fillStyle = it.c; x.font = it.size + 'px ' + FONT; x.textBaseline = 'top';
+      String(it.s).split('\n').forEach(function (l, i) { x.fillText(l, it.x, it.y + i * it.size * 1.25 + it.size * 0.1); });
+      return;
+    }
+    if (it.t === 'note') {
+      x.save(); x.shadowColor = 'rgba(0,0,0,.18)'; x.shadowBlur = 8 * view.z; x.shadowOffsetY = 3 * view.z;
+      x.fillStyle = it.c; x.fillRect(it.x, it.y, it.w, it.h); x.restore();
+      if (editing) return;
+      x.save(); x.beginPath(); x.rect(it.x, it.y, it.w, it.h); x.clip();
+      x.fillStyle = '#1e1e1e'; x.font = it.size + 'px ' + FONT; x.textBaseline = 'top';
+      wrap(it.s, it.size, it.w - 24).forEach(function (l, i) { x.fillText(l, it.x + 12, it.y + 12 + i * it.size * 1.25); });
+      x.restore(); return;
+    }
+    x.strokeStyle = it.c; x.lineWidth = it.w; x.lineCap = 'round'; x.lineJoin = 'round';
+    var x0 = Math.min(it.x1, it.x2), y0 = Math.min(it.y1, it.y2), w = Math.abs(it.x2 - it.x1), h = Math.abs(it.y2 - it.y1);
+    x.beginPath();
+    if (it.t === 'line' || it.t === 'arrow') { x.moveTo(it.x1, it.y1); x.lineTo(it.x2, it.y2); }
+    if (it.t === 'rect') x.rect(x0, y0, w, h);
+    if (it.t === 'ellipse') x.ellipse(x0 + w / 2, y0 + h / 2, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2);
+    if (it.fill && (it.t === 'rect' || it.t === 'ellipse')) { x.fillStyle = tint(it.c); x.fill(); }
+    x.stroke();
+    if (it.t === 'arrow') { var a = arrowHead(it); x.beginPath(); x.moveTo(a[0][0], a[0][1]); x.lineTo(a[1][0], a[1][1]); x.lineTo(a[2][0], a[2][1]); x.stroke(); }
+  }
+  function drawBg() {
+    var mode = board && board.bg || 'grid';
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    if (mode === 'plain') return;
+    var step = 24 * view.z; while (step < 10) step *= 5;
+    var ox = ((view.x % step) + step) % step, oy = ((view.y % step) + step) % step;
+    if (mode === 'grid') {
+      ctx.strokeStyle = '#e9ecef'; ctx.lineWidth = 1; ctx.beginPath();
+      for (var x = ox; x < W; x += step) { ctx.moveTo(Math.round(x) + 0.5, 0); ctx.lineTo(Math.round(x) + 0.5, H); }
+      for (var y = oy; y < H; y += step) { ctx.moveTo(0, Math.round(y) + 0.5); ctx.lineTo(W, Math.round(y) + 0.5); }
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#ced4da';
+      for (x = ox; x < W; x += step) for (y = oy; y < H; y += step) ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+    }
+  }
+  var raf = 0;
+  function redraw() { if (!raf) raf = requestAnimationFrame(paint); }
+  function paint() {
+    raf = 0;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawBg();
+    ctx.setTransform(dpr * view.z, 0, 0, dpr * view.z, dpr * view.x, dpr * view.y);
+    var vw = toWorld(0, 0), ve = toWorld(W, H);
+    items.forEach(function (it) {
+      var b = bounds(it); if (b.x1 < vw.x || b.y1 < vw.y || b.x0 > ve.x || b.y0 > ve.y) return;
+      paintItem(ctx, it, editing && editing.item === it);
+    });
+    if (op && op.item && op.kind !== 'move') paintItem(ctx, op.item);
+    // selection boxes
+    if (sel.length) {
+      ctx.setLineDash([5 / view.z, 4 / view.z]); ctx.strokeStyle = '#4c6ef5'; ctx.lineWidth = 1.5 / view.z;
+      sel.forEach(function (it) { var b = bounds(it), p = 4 / view.z; ctx.strokeRect(b.x0 - p, b.y0 - p, b.x1 - b.x0 + 2 * p, b.y1 - b.y0 + 2 * p); });
+      ctx.setLineDash([]);
+    }
+    if (op && op.kind === 'marquee') { ctx.fillStyle = 'rgba(76,110,245,.08)'; ctx.strokeStyle = '#4c6ef5'; ctx.lineWidth = 1 / view.z; var m = op.m; ctx.fillRect(m.x0, m.y0, m.x1 - m.x0, m.y1 - m.y0); ctx.strokeRect(m.x0, m.y0, m.x1 - m.x0, m.y1 - m.y0); }
+    if (op && op.kind === 'erase' && op.at) { ctx.strokeStyle = '#868e96'; ctx.lineWidth = 1 / view.z; ctx.beginPath(); ctx.arc(op.at.x, op.at.y, op.r, 0, Math.PI * 2); ctx.stroke(); }
+    $('zlab').textContent = Math.round(view.z * 100) + '%';
+  }
+
+  // ---------------- history ----------------
+  function commit() {
+    var snap = JSON.stringify(items);
+    if (snap === hist[hidx]) return;
+    hist = hist.slice(0, hidx + 1); hist.push(snap); if (hist.length > 120) hist.shift(); hidx = hist.length - 1;
+    syncUndo(); saveSoon(); redraw();
+  }
+  function syncUndo() { $('undo').disabled = hidx <= 0; $('redo').disabled = hidx >= hist.length - 1; }
+  function restore(i) { closeEditor(true); hidx = i; items = JSON.parse(hist[i]); sel = []; cache = {}; syncUndo(); saveSoon(); redraw(); selUi(); }
+  $('undo').addEventListener('click', function () { if (hidx > 0) restore(hidx - 1); });
+  $('redo').addEventListener('click', function () { if (hidx < hist.length - 1) restore(hidx + 1); });
+
+  // ---------------- tools ----------------
+  var HINTS = { select: 'Tap a thing to select it, drag to move. Drag on empty space to select several. Double-tap text to edit.', hand: 'Drag to move around. Pinch or Ctrl + scroll to zoom.', pen: 'Draw. Two fingers move and zoom the board.', hl: 'Highlight. It is see-through, so writing below stays readable.', eraser: 'Rub over anything to remove it.', line: 'Drag to draw a line. Hold Shift for straight angles.', arrow: 'Drag to draw an arrow.', rect: 'Drag to draw a rectangle. Hold Shift for a square.', ellipse: 'Drag to draw an ellipse. Hold Shift for a circle.', text: 'Tap where the text should go, then type.', note: 'Tap to add a sticky note, then type.' };
+  function hintFor(t) { $('hint').textContent = t; }
+  function setTool(t) {
+    tool = t; closeEditor();
+    Array.prototype.forEach.call(document.querySelectorAll('#tools [data-tool]'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-tool') === t); });
+    if (t !== 'select') { sel = []; selUi(); }
+    cv.style.cursor = t === 'hand' ? 'grab' : t === 'select' ? 'default' : t === 'text' ? 'text' : 'crosshair';
+    hintFor(HINTS[t] || ''); redraw();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#tools [data-tool]'), function (b) { b.addEventListener('click', function () { setTool(b.getAttribute('data-tool')); }); });
+  COLS.forEach(function (c) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'wb-sw'; b.style.background = c; b.setAttribute('aria-label', 'Colour ' + c); b.setAttribute('data-c', c);
+    b.addEventListener('click', function () { setColour(c); });
+    $('swatches').appendChild(b);
+  });
+  function setColour(c) {
+    colour = c; $('col').value = c;
+    Array.prototype.forEach.call($('swatches').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-c') === c); });
+    if (editing) { editing.item.c = editing.item.t === 'note' ? noteFill(c) : c; ed.style.color = editing.item.t === 'note' ? '#1e1e1e' : c; if (editing.item.t === 'note') ed.style.background = 'transparent'; redraw(); }
+  }
+  $('col').addEventListener('input', function () { setColour($('col').value); });
+  $('fill').addEventListener('click', function () { fillOn = !fillOn; $('fill').setAttribute('aria-pressed', fillOn); });
+  setColour(COLS[0]);
+
+  // ---------------- pointer input ----------------
+  var pointers = new Map(), op = null, pinch = null, sawPen = false, spaceDown = false, lastTap = { t: 0, id: null };
+  function local(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function pressure(e) { return e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5; }
+  cv.addEventListener('pointerdown', function (e) {
+    if (e.button === 2) return;
+    e.preventDefault(); // keeps the text box focused and stops the page from selecting or scrolling
+    if (document.activeElement && document.activeElement !== ed && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
+    try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    if (e.pointerType === 'pen') sawPen = true;
+    var s = local(e); pointers.set(e.pointerId, s);
+    if (editing) { closeEditor(); if (tool === 'text' || tool === 'note') { op = null; return; } }
+    if (pointers.size === 2) { // two fingers: move and zoom, and forget the stroke the first finger began
+      if (op && op.item && op.kind !== 'move') op = null;
+      if (op && op.kind === 'move') { items = JSON.parse(hist[hidx]); cache = {}; sel = []; op = null; }
+      var ps = Array.from(pointers.values());
+      pinch = { d: Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) || 1, cx: (ps[0].x + ps[1].x) / 2, cy: (ps[0].y + ps[1].y) / 2 };
+      redraw(); return;
+    }
+    if (pointers.size > 2) return;
+    var w = toWorld(s.x, s.y);
+    if (e.button === 1 || spaceDown || tool === 'hand' || (e.pointerType === 'touch' && sawPen)) { op = { kind: 'pan', sx: s.x, sy: s.y, vx: view.x, vy: view.y }; cv.style.cursor = 'grabbing'; return; }
+    if (tool === 'pen' || tool === 'hl') {
+      var it = { id: uid(), t: tool, c: colour, w: tool === 'hl' ? Math.max(12, sizeVal() * 3) : sizeVal(), pts: [w.x, w.y, pressure(e)] };
+      if (tool === 'pen' && e.pointerType === 'pen') it.pr = 1;
+      op = { kind: 'draw', item: it }; redraw(); return;
+    }
+    if (tool === 'eraser') { op = { kind: 'erase', r: Math.max(6, sizeVal() * 2) / view.z, removed: 0, at: w }; eraseAt(w); return; }
+    if (/^(line|arrow|rect|ellipse)$/.test(tool)) { op = { kind: 'shape', item: { id: uid(), t: tool, c: colour, w: sizeVal(), x1: w.x, y1: w.y, x2: w.x, y2: w.y, fill: fillOn && /rect|ellipse/.test(tool) ? 1 : 0 } }; return; }
+    if (tool === 'text') { var t = { id: uid(), t: 'text', x: w.x, y: w.y - textSize() * 0.6, s: '', c: colour, size: textSize() }; items.push(t); openEditor(t, true); return; }
+    if (tool === 'note') { var n = { id: uid(), t: 'note', x: w.x - 100, y: w.y - 80, w: 200, h: 160, s: '', c: noteFill(colour), size: 18 }; items.push(n); openEditor(n, true); redraw(); return; }
+    if (tool === 'select') {
+      var hit = topAt(w.x, w.y), now = Date.now();
+      if (hit && (hit.t === 'text' || hit.t === 'note') && lastTap.id === hit.id && now - lastTap.t < 450) { lastTap = { t: 0 }; sel = []; selUi(); openEditor(hit, false); return; }
+      lastTap = { t: now, id: hit && hit.id };
+      if (hit) {
+        if (e.shiftKey) { var k = sel.indexOf(hit); if (k >= 0) sel.splice(k, 1); else sel.push(hit); }
+        else if (sel.indexOf(hit) < 0) sel = [hit];
+        op = { kind: 'move', last: w, moved: false };
+      } else { if (!e.shiftKey) sel = []; op = { kind: 'marquee', start: w, m: { x0: w.x, y0: w.y, x1: w.x, y1: w.y }, add: sel.slice() }; }
+      selUi(); redraw();
+    }
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!pointers.has(e.pointerId)) { if (tool === 'eraser' && e.pointerType === 'mouse') { op = op || null; } return; }
+    var s = local(e); pointers.set(e.pointerId, s);
+    if (pinch && pointers.size >= 2) {
+      var ps = Array.from(pointers.values()), d = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) || 1, cx = (ps[0].x + ps[1].x) / 2, cy = (ps[0].y + ps[1].y) / 2;
+      view.x += cx - pinch.cx; view.y += cy - pinch.cy; pinch.cx = cx; pinch.cy = cy;
+      zoomAt(d / pinch.d, cx, cy); pinch.d = d; return;
+    }
+    if (!op) return;
+    var w = toWorld(s.x, s.y);
+    if (op.kind === 'pan') { view.x = op.vx + s.x - op.sx; view.y = op.vy + s.y - op.sy; positionEditor(); redraw(); return; }
+    if (op.kind === 'draw') {
+      var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; if (!evs.length) evs = [e];
+      evs.forEach(function (ev) {
+        var q = toWorld(local(ev).x, local(ev).y), p = op.item.pts, lx = p[p.length - 3], ly = p[p.length - 2];
+        if (Math.hypot(q.x - lx, q.y - ly) * view.z < 1.2) return;
+        p.push(q.x, q.y, pressure(ev));
+      });
+      if (op.item.pts.length > 30000) finishOp();
+      redraw(); return;
+    }
+    if (op.kind === 'erase') { op.at = w; eraseAt(w); redraw(); return; }
+    if (op.kind === 'shape') {
+      var it = op.item, x2 = w.x, y2 = w.y;
+      if (e.shiftKey) {
+        var dx = x2 - it.x1, dy = y2 - it.y1;
+        if (it.t === 'rect' || it.t === 'ellipse') { var m = Math.max(Math.abs(dx), Math.abs(dy)); x2 = it.x1 + Math.sign(dx || 1) * m; y2 = it.y1 + Math.sign(dy || 1) * m; }
+        else { var a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4, l = Math.hypot(dx, dy); x2 = it.x1 + l * Math.cos(a); y2 = it.y1 + l * Math.sin(a); }
+      }
+      it.x2 = x2; it.y2 = y2; redraw(); return;
+    }
+    if (op.kind === 'move') {
+      var ddx = w.x - op.last.x, ddy = w.y - op.last.y; op.last = w;
+      if (ddx || ddy) { op.moved = true; sel.forEach(function (it) { shift(it, ddx, ddy); }); redraw(); }
+      return;
+    }
+    if (op.kind === 'marquee') {
+      op.m = { x0: Math.min(op.start.x, w.x), y0: Math.min(op.start.y, w.y), x1: Math.max(op.start.x, w.x), y1: Math.max(op.start.y, w.y) };
+      sel = op.add.concat(items.filter(function (it) { var b = bounds(it); return op.add.indexOf(it) < 0 && b.x0 >= op.m.x0 && b.y0 >= op.m.y0 && b.x1 <= op.m.x1 && b.y1 <= op.m.y1; }));
+      selUi(); redraw();
+    }
+  });
+  function shift(it, dx, dy) {
+    if (it.pts) { for (var i = 0; i < it.pts.length; i += 3) { it.pts[i] += dx; it.pts[i + 1] += dy; } delete cache[it.id]; }
+    else if ('x1' in it) { it.x1 += dx; it.x2 += dx; it.y1 += dy; it.y2 += dy; }
+    else { it.x += dx; it.y += dy; }
+  }
+  function eraseAt(w) {
+    var before = items.length;
+    items = items.filter(function (it) { return !hits(it, w.x, w.y, op.r); });
+    if (items.length !== before) { op.removed += before - items.length; sel = sel.filter(function (s) { return items.indexOf(s) >= 0; }); }
+  }
+  function finishOp() {
+    var o = op; op = null;
+    if (!o) return;
+    if (o.kind === 'draw') { items.push(o.item); commit(); }
+    else if (o.kind === 'erase') { if (o.removed) commit(); redraw(); }
+    else if (o.kind === 'shape') { var it = o.item; if (Math.hypot(it.x2 - it.x1, it.y2 - it.y1) * view.z >= 3) { items.push(it); commit(); } else redraw(); }
+    else if (o.kind === 'move') { if (o.moved) commit(); }
+    else if (o.kind === 'pan') { cv.style.cursor = tool === 'hand' ? 'grab' : ''; saveSoon(); }
+    else redraw();
+  }
+  function up(e) {
+    pointers.delete(e.pointerId);
+    if (pinch) { if (pointers.size < 2) { pinch = null; op = null; saveSoon(); } return; }
+    if (e.type === 'pointercancel' && op && op.kind === 'draw') { op = null; redraw(); return; }
+    finishOp();
+  }
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  cv.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var s = local(e);
+    if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0025)), s.x, s.y);
+    else { var k = e.deltaMode ? 30 : 1; view.x -= (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * k; view.y -= (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * k; positionEditor(); redraw(); saveSoon(); }
+  }, { passive: false });
+  // Safari trackpad pinch
+  var gz = 1;
+  stage.addEventListener('gesturestart', function (e) { e.preventDefault(); gz = 1; });
+  stage.addEventListener('gesturechange', function (e) { e.preventDefault(); var r = cv.getBoundingClientRect(); zoomAt(e.scale / gz, e.clientX - r.left, e.clientY - r.top); gz = e.scale; });
+
+  // ---------------- text editing ----------------
+  var editing = null;
+  function openEditor(it, isNew) {
+    editing = { item: it, isNew: isNew, before: hist[hidx] };
+    ed.className = 'wb-ed' + (it.t === 'note' ? ' note' : '');
+    ed.value = it.s || ''; ed.hidden = false;
+    ed.style.color = it.t === 'note' ? '#1e1e1e' : it.c;
+    ed.dir = 'auto';
+    positionEditor(); redraw();
+    var focus = function () { ed.focus(); var n = ed.value.length; try { ed.setSelectionRange(n, n); } catch (e) {} };
+    focus(); setTimeout(function () { if (editing && document.activeElement !== ed) focus(); }, 0);
+  }
+  function positionEditor() {
+    if (!editing) return;
+    var it = editing.item, z = view.z;
+    ed.style.fontSize = it.size * z + 'px';
+    if (it.t === 'note') {
+      ed.style.left = (it.x * z + view.x + 12 * z) + 'px'; ed.style.top = (it.y * z + view.y + 12 * z) + 'px';
+      ed.style.width = (it.w - 24) * z + 'px'; ed.style.height = (it.h - 24) * z + 'px';
+    } else {
+      var b = textBox({ x: it.x, y: it.y, s: ed.value || ' ', size: it.size });
+      ed.style.left = (it.x * z + view.x - 2) + 'px'; ed.style.top = (it.y * z + view.y - 2) + 'px';
+      ed.style.width = Math.max(60, (b.x1 - b.x0) * z + it.size * z) + 'px'; ed.style.height = ((b.y1 - b.y0) * z + 6) + 'px';
+    }
+  }
+  ed.addEventListener('input', function () {
+    if (!editing) return;
+    editing.item.s = ed.value;
+    var it = editing.item;
+    if (it.t === 'note') { // the note grows to fit its text
+      var need = wrap(it.s, it.size, it.w - 24).length * it.size * 1.25 + 24;
+      if (need > it.h) it.h = Math.ceil(need);
+    }
+    positionEditor(); redraw();
+  });
+  ed.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); closeEditor(); }
+    e.stopPropagation();
+  });
+  ed.addEventListener('blur', function () { setTimeout(function () { if (editing && document.activeElement !== ed) closeEditor(); }, 0); });
+  function closeEditor(silent) {
+    if (!editing) return;
+    var it = editing.item; editing = null; ed.hidden = true; ed.blur();
+    it.s = String(it.s || '').replace(/\s+$/, '');
+    if (!it.s && it.t === 'text') items = items.filter(function (x) { return x !== it; });
+    if (!silent) commit(); else redraw();
+  }
+
+  // ---------------- selection actions ----------------
+  function selUi() {
+    $('selbar').hidden = !sel.length;
+    $('selinfo').textContent = sel.length + (sel.length === 1 ? ' item selected' : ' items selected');
+  }
+  $('sDel').addEventListener('click', delSel);
+  function delSel() { if (!sel.length) return; items = items.filter(function (it) { return sel.indexOf(it) < 0; }); sel = []; selUi(); commit(); }
+  $('sDup').addEventListener('click', dupSel);
+  function dupSel() {
+    if (!sel.length) return;
+    var copies = sel.map(function (it) { var c = JSON.parse(JSON.stringify(it)); c.id = uid(); shift(c, 24, 24); return c; });
+    items = items.concat(copies); sel = copies; selUi(); commit();
+  }
+  $('sFront').addEventListener('click', function () { items = items.filter(function (it) { return sel.indexOf(it) < 0; }).concat(sel); commit(); });
+  $('sBack').addEventListener('click', function () { items = sel.concat(items.filter(function (it) { return sel.indexOf(it) < 0; })); commit(); });
+  $('sColor').addEventListener('click', function () { sel.forEach(function (it) { it.c = it.t === 'note' ? noteFill(colour) : colour; }); commit(); });
+
+  // ---------------- keyboard ----------------
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return;
+    if (!$('wb').contains(e.target) && e.target !== document.body) return;
+    var k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+    if (mod && k === 'z') { e.preventDefault(); $(e.shiftKey ? 'redo' : 'undo').click(); return; }
+    if (mod && k === 'y') { e.preventDefault(); $('redo').click(); return; }
+    if (mod && k === 'd') { e.preventDefault(); dupSel(); return; }
+    if (mod && k === 'a') { e.preventDefault(); setTool('select'); sel = items.slice(); selUi(); redraw(); return; }
+    if (mod) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { if (sel.length) { e.preventDefault(); delSel(); } return; }
+    if (e.key === 'Escape') { sel = []; selUi(); redraw(); return; }
+    if (e.key === ' ') { e.preventDefault(); if (!spaceDown) { spaceDown = true; cv.style.cursor = 'grab'; } return; }
+    if (e.key.indexOf('Arrow') === 0 && sel.length) { e.preventDefault(); var st = e.shiftKey ? 10 : 1; sel.forEach(function (it) { shift(it, e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0); }); commit(); return; }
+    if (e.key === '+' || e.key === '=') { zoomAt(1.25, W / 2, H / 2); return; }
+    if (e.key === '-') { zoomAt(0.8, W / 2, H / 2); return; }
+    if (e.key === '!' || (e.shiftKey && e.code === 'Digit1')) { fit(); return; }
+    var map = { v: 'select', p: 'pen', h: 'hl', e: 'eraser', l: 'line', a: 'arrow', r: 'rect', o: 'ellipse', t: 'text', n: 'note' };
+    if (map[k]) setTool(map[k]);
+  });
+  document.addEventListener('keyup', function (e) { if (e.key === ' ') { spaceDown = false; cv.style.cursor = tool === 'hand' ? 'grab' : ''; } });
+
+  // ---------------- export ----------------
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function exportBounds() { var b = boundsOf(items); if (!b) { say('bad', 'The board is empty. Draw something first.'); return null; } var p = 32; return { x0: b.x0 - p, y0: b.y0 - p, x1: b.x1 + p, y1: b.y1 + p }; }
+  function baseName() { return ((board && board.name) || 'whiteboard').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 60) || 'whiteboard'; }
+  function toCanvas(maxSide) {
+    var b = exportBounds(); if (!b) return null;
+    var w = b.x1 - b.x0, h = b.y1 - b.y0, k = Math.min(2, maxSide / Math.max(w, h), Math.sqrt(36e6 / (w * h)));
+    var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.setTransform(k, 0, 0, k, -b.x0 * k, -b.y0 * k);
+    var keepZ = view.z; view.z = k; // note shadows scale with this
+    items.forEach(function (it) { paintItem(x, it); });
+    view.z = keepZ;
+    return c;
+  }
+  function download(blob, name) { var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 5000); }
+  function pngBlob(maxSide) { var c = toCanvas(maxSide); if (!c) return Promise.resolve(null); return new Promise(function (r) { c.toBlob(function (b) { r(b ? { blob: b, w: c.width, h: c.height } : null); }, 'image/png'); }); }
+  $('exPng').addEventListener('click', function () {
+    closeEditor();
+    pngBlob(8000).then(function (r) { if (!r) return; download(r.blob, baseName() + '.png'); say('ok', 'Saved ' + baseName() + '.png (' + r.w + ' × ' + r.h + ' px).'); });
+  });
+  function toSvg() {
+    var b = exportBounds(); if (!b) return null;
+    var w = Math.round(b.x1 - b.x0), h = Math.round(b.y1 - b.y0), o = [];
+    o.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="' + Math.round(b.x0) + ' ' + Math.round(b.y0) + ' ' + w + ' ' + h + '" font-family=\'' + FONT + '\'>');
+    o.push('<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-opacity=".18"/></filter></defs>');
+    o.push('<rect x="' + Math.round(b.x0) + '" y="' + Math.round(b.y0) + '" width="' + w + '" height="' + h + '" fill="#fff"/>');
+    items.forEach(function (it) {
+      var st = ' stroke="' + it.c + '" stroke-width="' + it.w + '" stroke-linecap="round" stroke-linejoin="round"';
+      if (it.t === 'pen') o.push('<path d="' + strokePath(it).d + '" fill="' + it.c + '"/>');
+      else if (it.t === 'hl') o.push('<path d="' + hlPath(it) + '" fill="none"' + st + ' stroke-opacity="0.38"/>');
+      else if (it.t === 'line') o.push('<line x1="' + it.x1 + '" y1="' + it.y1 + '" x2="' + it.x2 + '" y2="' + it.y2 + '"' + st + '/>');
+      else if (it.t === 'arrow') { var a = arrowHead(it); o.push('<g fill="none"' + st + '><line x1="' + it.x1 + '" y1="' + it.y1 + '" x2="' + it.x2 + '" y2="' + it.y2 + '"/><polyline points="' + a.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '"/></g>'); }
+      else if (it.t === 'rect') o.push('<rect x="' + Math.min(it.x1, it.x2) + '" y="' + Math.min(it.y1, it.y2) + '" width="' + Math.abs(it.x2 - it.x1) + '" height="' + Math.abs(it.y2 - it.y1) + '" fill="' + (it.fill ? it.c + '" fill-opacity="0.25' : 'none') + '"' + st + '/>');
+      else if (it.t === 'ellipse') o.push('<ellipse cx="' + (it.x1 + it.x2) / 2 + '" cy="' + (it.y1 + it.y2) / 2 + '" rx="' + Math.abs(it.x2 - it.x1) / 2 + '" ry="' + Math.abs(it.y2 - it.y1) / 2 + '" fill="' + (it.fill ? it.c + '" fill-opacity="0.25' : 'none') + '"' + st + '/>');
+      else if (it.t === 'text') o.push('<text x="' + it.x + '" y="' + it.y + '" font-size="' + it.size + '" fill="' + it.c + '" dominant-baseline="text-before-edge" xml:space="preserve">' + String(it.s).split('\n').map(function (l, i) { return '<tspan x="' + it.x + '" y="' + (it.y + i * it.size * 1.25 + it.size * 0.1).toFixed(1) + '">' + esc(l) + '</tspan>'; }).join('') + '</text>');
+      else if (it.t === 'note') {
+        o.push('<rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" fill="' + it.c + '" filter="url(#sh)"/>');
+        o.push('<text font-size="' + it.size + '" fill="#1e1e1e" dominant-baseline="text-before-edge" xml:space="preserve">' + wrap(it.s, it.size, it.w - 24).map(function (l, i) { return '<tspan x="' + (it.x + 12) + '" y="' + (it.y + 12 + i * it.size * 1.25).toFixed(1) + '">' + esc(l) + '</tspan>'; }).join('') + '</text>');
+      }
+    });
+    o.push('</svg>');
+    return o.join('\n');
+  }
+  $('exSvg').addEventListener('click', function () { closeEditor(); var s = toSvg(); if (!s) return; download(new Blob([s], { type: 'image/svg+xml' }), baseName() + '.svg'); say('ok', 'Saved ' + baseName() + '.svg. It stays sharp at any size.'); });
+  $('exPdf').addEventListener('click', function () {
+    closeEditor();
+    if (!window.PDFLib) { say('bad', 'The PDF maker did not load. Reload the page and try again.'); return; }
+    var btn = $('exPdf'); btn.disabled = true;
+    pngBlob(5000).then(function (r) {
+      if (!r) return;
+      return r.blob.arrayBuffer().then(function (buf) {
+        return PDFLib.PDFDocument.create().then(function (doc) {
+          return doc.embedPng(buf).then(function (img) {
+            // fit on an A4 page turned the way the drawing is shaped, with a margin
+            var land = r.w > r.h, PW = land ? 841.89 : 595.28, PH = land ? 595.28 : 841.89, m = 28, k = Math.min((PW - 2 * m) / r.w, (PH - 2 * m) / r.h);
+            var page = doc.addPage([PW, PH]); page.drawImage(img, { x: (PW - r.w * k) / 2, y: (PH - r.h * k) / 2, width: r.w * k, height: r.h * k });
+            doc.setTitle(baseName()); doc.setCreator('GetToolNest Online Whiteboard');
+            return doc.save();
+          });
+        });
+      }).then(function (bytes) { download(new Blob([bytes], { type: 'application/pdf' }), baseName() + '.pdf'); say('ok', 'Saved ' + baseName() + '.pdf (one A4 page).'); });
+    }).catch(function () { say('bad', 'Could not make the PDF in this browser. Try Download PNG.'); }).then(function () { btn.disabled = false; });
+  });
+  $('print').addEventListener('click', function () {
+    closeEditor();
+    pngBlob(4000).then(function (r) {
+      if (!r) return;
+      var u = URL.createObjectURL(r.blob), old = document.getElementById('wbPrint'); if (old) old.remove();
+      var f = document.createElement('iframe'); f.id = 'wbPrint'; f.title = 'Board for printing'; f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(f);
+      var d = f.contentDocument; d.open();
+      d.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(baseName()) + '</title><style>@page{margin:10mm}html,body{margin:0}img{display:block;max-width:100%;max-height:95vh;margin:auto}</style></head><body><img src="' + u + '" alt=""></body></html>');
+      d.close();
+      var img = d.querySelector('img');
+      var go = function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { say('bad', 'Printing is not available here. Use Download PDF instead.'); } };
+      if (img.complete) setTimeout(go, 100); else img.onload = function () { setTimeout(go, 100); };
+    });
+  });
+
+  // ---------------- backup ----------------
+  $('backup').addEventListener('click', function () {
+    saveNow().then(allBoards).then(function (list) {
+      download(new Blob([JSON.stringify({ app: SLUG, version: 1, saved: new Date().toISOString(), boards: list })], { type: 'application/json' }), 'whiteboards-backup-' + new Date().toISOString().slice(0, 10) + '.json');
+      say('ok', 'Backed up ' + list.length + (list.length === 1 ? ' board.' : ' boards.') + ' Keep the file safe; Restore backup brings them back.');
+    });
+  });
+  $('restore').addEventListener('click', function () { $('rfile').click(); });
+  function num(v) { return typeof v === 'number' && isFinite(v); }
+  function cleanItem(it) {
+    if (!it || typeof it !== 'object' || typeof it.t !== 'string') return null;
+    var c = typeof it.c === 'string' && /^#[0-9a-f]{3,8}$/i.test(it.c) ? it.c : '#1e1e1e', o = { id: typeof it.id === 'string' ? it.id.slice(0, 40) : uid(), t: it.t, c: c };
+    if (it.t === 'pen' || it.t === 'hl') { if (!Array.isArray(it.pts) || it.pts.length < 3 || it.pts.length % 3 || !it.pts.every(num) || !num(it.w)) return null; o.pts = it.pts.slice(0, 300000); o.w = Math.min(200, Math.max(0.5, it.w)); if (it.pr) o.pr = 1; return o; }
+    if (/^(line|arrow|rect|ellipse)$/.test(it.t)) { if (![it.x1, it.y1, it.x2, it.y2, it.w].every(num)) return null; o.x1 = it.x1; o.y1 = it.y1; o.x2 = it.x2; o.y2 = it.y2; o.w = Math.min(200, Math.max(0.5, it.w)); o.fill = it.fill ? 1 : 0; return o; }
+    if (it.t === 'text' || it.t === 'note') { if (![it.x, it.y, it.size].every(num) || typeof it.s !== 'string') return null; o.x = it.x; o.y = it.y; o.s = it.s.slice(0, 20000); o.size = Math.min(400, Math.max(6, it.size)); if (it.t === 'note') { if (!num(it.w) || !num(it.h)) return null; o.w = Math.max(40, it.w); o.h = Math.max(40, it.h); } return o; }
+    return null;
+  }
+  $('rfile').addEventListener('change', function () {
+    var f = $('rfile').files[0]; $('rfile').value = ''; if (!f) return;
+    if (f.size > 60 * 1048576) { say('bad', 'This file is too large to be a whiteboard backup.'); return; }
+    f.text().then(function (t) {
+      var o; try { o = JSON.parse(t); } catch (e) { o = null; }
+      var list = o && o.app === SLUG && Array.isArray(o.boards) ? o.boards : null;
+      if (!list) { say('bad', '"' + f.name + '" is not a whiteboard backup from this tool. Nothing was changed.'); return; }
+      var good = list.filter(function (b) { return b && typeof b === 'object' && Array.isArray(b.items); }).map(function (b) {
+        var nb = newBoard(typeof b.name === 'string' && b.name.trim() ? b.name.trim().slice(0, 80) : 'Restored board');
+        if (typeof b.id === 'string' && /^[\w-]{4,40}$/.test(b.id)) nb.id = b.id;
+        nb.items = b.items.map(cleanItem).filter(Boolean); nb.bg = /^(grid|dots|plain)$/.test(b.bg) ? b.bg : 'grid';
+        nb.updated = num(b.updated) ? b.updated : Date.now();
+        return nb;
+      });
+      if (!good.length) { say('bad', 'No boards were found in "' + f.name + '". Nothing was changed.'); return; }
+      if (!confirm('Restore ' + good.length + (good.length === 1 ? ' board' : ' boards') + '? Boards with the same name and date in this browser are replaced; others are kept.')) return;
+      saveNow().then(function () { return Promise.all(good.map(putBoard)); }).then(refreshList).then(function () { load(good[0]); refreshList(); say('ok', 'Restored ' + good.length + (good.length === 1 ? ' board.' : ' boards.')); });
+    }, function () { say('bad', 'Could not read "' + f.name + '".'); });
+  });
+
+  // ---------------- start ----------------
+  setTool('pen');
+  openDb().then(function () {
+    if (!db) say('bad', 'This browser is not letting the page save (private window or storage switched off). Your board works, but download a backup or PNG before you leave.');
+    return allBoards();
+  }).then(function (list) {
+    var want = null; try { want = localStorage.getItem(SLUG); } catch (e) {}
+    list.sort(function (a, b) { return b.updated - a.updated; });
+    var b = list.filter(function (x) { return x.id === want; })[0] || list[0];
+    if (!b) { b = newBoard('Board 1'); return putBoard(b).then(function () { return b; }); }
+    return b;
+  }).then(function (b) {
+    resize(); load(b);
+    if (!b.view || (b.view.x === 0 && b.view.y === 0 && !b.items.length)) { view = { x: W / 2, y: H / 2, z: 1 }; redraw(); }
+    return refreshList();
+  });
+})();
+</script>

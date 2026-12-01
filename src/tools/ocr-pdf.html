@@ -1,0 +1,275 @@
+<style>
+.ocp-pages { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.ocp-pages:empty { display: none; }
+.ocp-pages li { font-size: 12.5px; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); }
+.ocp-pages li.run { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.ocp-pages li.done { border-color: var(--ok); color: var(--ok); }
+.ocp-pages li.skip { opacity: .75; }
+.ocp-pages li.err { border-color: var(--bad); color: var(--bad); }
+#ocpText[hidden], #ocpTextLbl[hidden] { display: none; }
+</style>
+<div class="drop" id="drop" tabindex="0" role="button"><b>Click or drop a scanned PDF here</b>The text is read on your device and added as an invisible, searchable layer. Nothing is uploaded.</div>
+<input type="file" id="file" accept="application/pdf,.pdf" hidden data-nomemo>
+<div class="fields">
+  <div><label for="lang">Language of the text</label><select id="lang"></select></div>
+  <div><label for="pages">Pages</label><input type="text" id="pages" placeholder="All pages, or e.g. 1-3, 5" autocomplete="off" data-nomemo></div>
+  <div><label for="dpi">Reading quality</label><select id="dpi"><option value="200">Normal (faster)</option><option value="300">High (small print, slower)</option></select></div>
+</div>
+<div class="checks">
+  <label id="pluswrap" hidden><input type="checkbox" id="pluseng">The text also has English words in it</label>
+  <label><input type="checkbox" id="skip" checked>Skip pages that already have text</label>
+</div>
+<div class="btns">
+  <button class="btn" id="go" disabled>Make PDF searchable</button>
+  <button class="btn ghost danger" id="stop" hidden>Cancel</button>
+  <a class="btn ghost" id="dl" hidden>Download searchable PDF</a>
+  <a class="btn ghost" id="dltxt" hidden>Download text (.txt)</a>
+  <button class="btn ghost" id="copy" hidden>Copy text</button>
+</div>
+<div class="notice" id="notice" hidden><div class="meter"><i id="bar"></i></div><p id="hint">Starting…</p></div>
+<p class="msg" id="msg"></p>
+<ul class="ocp-pages" id="plist" aria-label="Pages"></ul>
+<label for="ocpText" id="ocpTextLbl" hidden>Text found (you can correct it before copying or downloading the .txt)</label>
+<textarea id="ocpText" class="plain" data-nomemo hidden style="min-height:220px"></textarea>
+<script src="../assets/vendor/pdf.min.js"></script>
+<script src="../assets/vendor/pdf-lib.min.js"></script>
+<script src="../assets/vendor/ocr/tesseract.min.js"></script>
+<script src="../assets/pdf-tools.js"></script>
+<script>
+(function () {
+  // Language data shipped with the site in assets/vendor/ocr (the same set the Image to Text tool uses).
+  var LANGS = [['eng', 'English', '', 2952873], ['ara', 'Arabic', 'العربية', 720292], ['chi_sim', 'Chinese (Simplified)', '简体中文', 1723450],
+    ['fra', 'French', 'Français', 608490], ['deu', 'German', 'Deutsch', 853431], ['hin', 'Hindi', 'हिन्दी', 921852], ['ind', 'Indonesian', 'Bahasa Indonesia', 609600],
+    ['por', 'Portuguese', 'Português', 1004345], ['rus', 'Russian', 'Русский', 1610187], ['spa', 'Spanish', 'Español', 1132435],
+    ['tur', 'Turkish', 'Türkçe', 2017185], ['urd', 'Urdu', 'اردو', 1033085]];
+  var RTL = { ara: 1, urd: 1 }, CJK = /[　-ヿ㐀-䶿一-鿿豈-﫿＀-￯]/;
+  $('lang').innerHTML = LANGS.map(function (l) { return '<option value="' + l[0] + '">' + l[1] + (l[2] ? ' – ' + l[2] : '') + (l[0] === 'eng' ? '' : ' (' + fmtBytes(l[3]).replace('.00', '') + ' download, once)') + '</option>'; }).join('');
+  function langName(c) { for (var i = 0; i < LANGS.length; i++) if (LANGS[i][0] === c) return LANGS[i][1]; return c; }
+  function langCode() { var l = $('lang').value; return l !== 'eng' && $('pluseng').checked ? l + '+eng' : l; }
+  function syncLang() { $('pluswrap').hidden = $('lang').value === 'eng'; $('ocpText').dir = RTL[$('lang').value] ? 'rtl' : 'auto'; }
+  $('lang').addEventListener('change', syncLang); setTimeout(syncLang, 0);
+
+  var file = null, pdf = null, bytes = null, worker = null, workerLang = '', running = false, cancelled = false, txtUrl = null;
+  var MAXPX = 14e6;
+  function tell(t, pct) { $('notice').hidden = false; $('hint').textContent = t; $('bar').style.width = Math.max(0, Math.min(100, pct)) + '%'; }
+  function clearOut() { ['dl', 'dltxt', 'copy'].forEach(function (id) { $(id).hidden = true; }); $('ocpText').hidden = $('ocpTextLbl').hidden = true; $('ocpText').value = ''; $('plist').innerHTML = ''; }
+
+  PT.drop(false, function (f) {
+    if (running) { PT.say('bad', 'Please wait for this PDF to finish, or press Cancel first.'); return; }
+    clearOut();
+    if (!PT.isPdf(f)) { file = pdf = bytes = null; $('go').disabled = true; PT.say('bad', '"' + f.name + '" is not a PDF. To read text from a photo or screenshot, use the Image to Text tool.'); return; }
+    file = f; pdf = null; $('go').disabled = true; PT.say('', 'Opening ' + f.name + '…');
+    f.arrayBuffer().then(function (buf) {
+      bytes = new Uint8Array(buf);
+      pdfjsLib.GlobalWorkerOptions.workerSrc = '../assets/vendor/pdf.worker.min.js';
+      return pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+    }).then(function (d) {
+      if (file !== f) return;
+      pdf = d; $('go').disabled = false;
+      PT.say('', f.name + ' · ' + d.numPages + (d.numPages === 1 ? ' page' : ' pages') + '. Choose the language, then press Make PDF searchable.');
+    }).catch(function (e) {
+      if (file !== f) return;
+      file = null;
+      PT.say('bad', e && e.name === 'PasswordException' ? '"' + f.name + '" is password protected. Remove the password first with the free Unlock PDF tool on this site, then try again.' : '"' + f.name + '" could not be read as a PDF. It may be damaged.');
+    });
+  });
+  ['lang', 'pluseng', 'dpi', 'skip', 'pages'].forEach(function (id) { $(id).addEventListener('change', function () { if (!running && !$('dl').hidden) { $('dl').hidden = true; PT.say('', 'Options changed. Press Make PDF searchable again.'); } }); });
+
+  async function getWorker(lang) {
+    if (worker && workerLang === lang) return worker;
+    if (worker) { try { await worker.terminate(); } catch (e) {} worker = null; }
+    var names = lang.split('+').map(langName).join(' and ');
+    tell('Loading the text reader and the ' + names + ' language data (only the first time)…', 2);
+    var w = await Tesseract.createWorker(lang, 1, {
+      workerPath: '../assets/vendor/ocr/worker.min.js', corePath: '../assets/vendor/ocr', langPath: '../assets/vendor/ocr',
+      logger: function (m) { if (progress && m.status === 'recognizing text') progress(m.progress); else if (/loading language/.test(m.status)) tell('Loading the ' + names + ' language data… ' + Math.round((m.progress || 0) * 100) + '%', 2); }
+    });
+    await w.setParameters({ tessedit_pageseg_mode: '3', preserve_interword_spaces: /chi_sim/.test(lang) ? '1' : '0' });
+    worker = w; workerLang = lang;
+    return w;
+  }
+  var progress = null;
+
+  // ---- an invisible font: every character is an empty box half a font-size wide; ToUnicode keeps the real text ----
+  var GLYPHLESS = 'AAEAAAAKAIAAAwAgT1MvMkTeRSAAAAEoAAAAYGNtYXAADABGAAABkAAAACxnbHlmAAAAAAAAAcQAAAABaGVhZC1/LrAAAACsAAAANmhoZWED6QH2AAAA5AAAACRobXR4AfQAAAAAAYgAAAAGbG9jYQAAAAAAAAG8AAAABm1heHAAAwACAAABCAAAACBuYW1lGZ8ZNAAAAcgAAABycG9zdDIGAmcAAAI8AAAAKQABAAAAAQAAHbt5z18PPPUAAwPoAAAAAOc0dugAAAAA5zR26AAAAAAAAAAAAAAAAwACAAAAAAAAAAEAAAPoAAAAAAH0AAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAEAAAACAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwH0AZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPz8/PwAAAAAAAAPoAAAAAAPoAAAAAAAAAAAAAAAAAAAAAAAgAAAB9AAAAAAAAAAAAAIAAAADAAAAFAADAAEAAAAUAAQAGAAAAAIAAgAAAAD//wAA//8AAQAAAAAAAAAAAAAAAAAAAAAABAA2AAEAAAAAAAEADQAAAAEAAAAAAAIABwANAAMAAQQJAAEAGgAUAAMAAQQJAAIADgAuR2x5cGhMZXNzRm9udFJlZ3VsYXIARwBsAHkAcABoAEwAZQBzAHMARgBvAG4AdABSAGUAZwB1AGwAYQByAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAABAgJnMQAAAA==';
+  function addFont(doc) {
+    var L = PDFLib, ctx = doc.context, ttf = Uint8Array.from(atob(GLYPHLESS), function (c) { return c.charCodeAt(0); });
+    var map = new Uint8Array(131072); for (var i = 1; i < map.length; i += 2) map[i] = 1; // every character code -> the one empty glyph
+    var fileRef = ctx.register(ctx.flateStream(ttf, { Length1: ttf.length }));
+    var mapRef = ctx.register(ctx.flateStream(map));
+    var descRef = ctx.register(ctx.obj({ Type: 'FontDescriptor', FontName: 'GlyphLessFont', Flags: 5, FontBBox: [0, 0, 500, 1000], ItalicAngle: 0, Ascent: 1000, Descent: 0, CapHeight: 1000, StemV: 80, FontFile2: fileRef }));
+    var cidRef = ctx.register(ctx.obj({ Type: 'Font', Subtype: 'CIDFontType2', BaseFont: 'GlyphLessFont', CIDSystemInfo: { Registry: L.PDFString.of('Adobe'), Ordering: L.PDFString.of('Identity'), Supplement: 0 }, FontDescriptor: descRef, DW: 500, CIDToGIDMap: mapRef }));
+    var cmap = '/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n1 beginbfrange\n<0000> <FFFF> <0000>\nendbfrange\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n';
+    var uniRef = ctx.register(ctx.flateStream(new TextEncoder().encode(cmap)));
+    return ctx.register(ctx.obj({ Type: 'Font', Subtype: 'Type0', BaseFont: 'GlyphLessFont', Encoding: 'Identity-H', DescendantFonts: [cidRef], ToUnicode: uniRef }));
+  }
+  function hex(str) {
+    var h = '';
+    for (var i = 0; i < str.length; i++) { var c = str.charCodeAt(i); if (c >= 0xD800 && c <= 0xDFFF) c = 0xFFFD; h += ('000' + c.toString(16)).slice(-4); }
+    return PDFLib.PDFHexString.of(h);
+  }
+  // Put the words of one page into its PDF page, exactly over the picture of each word.
+  function addLayer(doc, page, fontRef, res) {
+    var L = PDFLib, ctx = doc.context, node = page.node, C = L.PDFName.of('Contents'), cur = node.get(C);
+    if (!(cur instanceof L.PDFArray)) node.set(C, ctx.obj(cur ? [cur instanceof L.PDFRef ? cur : ctx.register(cur)] : []));
+    node.wrapContentStreams(ctx.register(ctx.stream('q\n')), ctx.register(ctx.stream('\nQ\n')));
+    var key = node.newFontDictionary('OCRText', fontRef), ops = [L.pushGraphicsState(), L.beginText(), L.setTextRenderingMode(L.TextRenderingMode.Invisible)];
+    var vp = res.vp, S = res.scale;
+    res.lines.forEach(function (line) {
+      var words = line.words.filter(function (w) { return w.text && w.text.trim() && w.bbox.x1 > w.bbox.x0; }).sort(function (a, b) { return a.bbox.x0 - b.bbox.x0; });
+      if (!words.length) return;
+      var top = Math.min.apply(null, words.map(function (w) { return w.bbox.y0; })), base = Math.max.apply(null, words.map(function (w) { return w.bbox.y1; }));
+      var hPx = Math.max(4, base - top), size = hPx / S;
+      words.forEach(function (w, i) {
+        var next = words[i + 1], text = w.text.trim() + (next && !(CJK.test(w.text) && CJK.test(next.text)) ? ' ' : '');
+        var widthPx = next ? Math.max(w.bbox.x1 - w.bbox.x0, next.bbox.x0 - w.bbox.x0) : w.bbox.x1 - w.bbox.x0;
+        var q0 = res.back(w.bbox.x0, base), q1 = res.back(w.bbox.x0 + 100, base);
+        var p0 = vp.convertToPdfPoint(q0[0], q0[1]), p1 = vp.convertToPdfPoint(q1[0], q1[1]);
+        var dx = p1[0] - p0[0], dy = p1[1] - p0[1], len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+        var squeeze = 100 * (widthPx / S) / (text.length * 0.5 * size);
+        ops.push(L.setFontAndSize(key, size), L.setCharacterSqueeze(Math.max(1, Math.min(10000, squeeze))), L.setTextMatrix(ux, uy, -uy, ux, p0[0], p0[1]), L.showText(hex(text)));
+      });
+    });
+    ops.push(L.endText(), L.popGraphicsState());
+    page.pushOperators.apply(page, ops);
+  }
+
+  // How convincing a reading is: confident words of two or more letters or digits.
+  function score(data) {
+    var s = 0;
+    (data.words || []).forEach(function (w) { var n = Array.from((w.text || '').replace(/[^\p{L}\p{N}\p{M}]/gu, '')).length; if (w.confidence > 50 && (n >= 2 || (n === 1 && CJK.test(w.text)))) s += w.confidence * Math.min(8, CJK.test(w.text) ? n * 2 : n); });
+    return s;
+  }
+  // Words much taller than wide mean the lines run up or down the page.
+  function sideways(data) {
+    var ws = (data.words || []).filter(function (w) { return (w.text || '').trim().length >= 4 && !CJK.test(w.text); });
+    if (ws.length < 3) return false;
+    return ws.filter(function (w) { return w.bbox.y1 - w.bbox.y0 > 1.5 * (w.bbox.x1 - w.bbox.x0); }).length > ws.length / 2;
+  }
+  function turn(c, a) {
+    var t = document.createElement('canvas'), side = a === 90 || a === 270;
+    t.width = side ? c.height : c.width; t.height = side ? c.width : c.height;
+    var x = t.getContext('2d'); x.translate(t.width / 2, t.height / 2); x.rotate(a * Math.PI / 180); x.drawImage(c, -c.width / 2, -c.height / 2);
+    return t;
+  }
+  // Point in the turned picture -> point in the page picture.
+  function back(a, W, H) {
+    if (a === 90) return function (u, v) { return [v, H - u]; };
+    if (a === 270) return function (u, v) { return [W - v, u]; };
+    if (a === 180) return function (u, v) { return [W - u, H - v]; };
+    return function (u, v) { return [u, v]; };
+  }
+  function pageText(lines) {
+    var t = lines.map(function (l) { return l.text.replace(/\s+$/, ''); }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (CJK.test(t)) t = t.replace(new RegExp('(' + CJK.source + ') +(?=' + CJK.source + ')', 'g'), '$1');
+    return t;
+  }
+  async function existingText(page) {
+    var tc = await page.getTextContent();
+    return tc.items.map(function (it) { return it.str + (it.hasEOL ? '\n' : ''); }).join('').trim();
+  }
+
+  // A stopped reader never answers, so every wait on it also ends when Cancel is pressed.
+  var onCancel = null;
+  function guard(job) { return Promise.race([job, new Promise(function (_, no) { onCancel = function () { no(new Error('cancelled')); }; })]); }
+  $('stop').addEventListener('click', function () {
+    if (!running) return;
+    cancelled = true; $('stop').disabled = true; tell('Stopping…', 0);
+    if (onCancel) onCancel();
+    if (worker) { try { worker.terminate(); } catch (e) {} worker = null; workerLang = ''; }
+  });
+
+  $('go').addEventListener('click', async function () {
+    if (!pdf || running) return;
+    var list;
+    try { list = $('pages').value.trim() ? PT.ranges($('pages').value, pdf.numPages) : Array.from({ length: pdf.numPages }, function (_, i) { return i; }); }
+    catch (e) { PT.say('bad', e.message); $('pages').focus(); return; }
+    if (!window.WebAssembly || !window.Tesseract) { PT.say('bad', 'This browser cannot run the text reader. Try an up-to-date Chrome, Edge, Firefox or Safari.'); return; }
+    running = true; cancelled = false; clearOut(); PT.say('', '');
+    $('go').disabled = true; $('stop').hidden = false; $('stop').disabled = false; $('drop').setAttribute('aria-busy', 'true');
+    var doc = file, lang = langCode(), skip = $('skip').checked, scale0 = +$('dpi').value / 72, results = {}, texts = [], read = 0, skipped = 0, words = 0, chips = {};
+    list.forEach(function (i) { var li = document.createElement('li'); li.textContent = 'p. ' + (i + 1); $('plist').appendChild(li); chips[i] = li; });
+    var t0 = performance.now();
+    try {
+      var lib;
+      try { lib = await PDFLib.PDFDocument.load(bytes.slice(), { updateMetadata: false }); }
+      catch (e) { throw new Error(/encrypt/i.test(String(e && e.message)) ? 'This PDF is locked against changes. Remove the protection first with the free Unlock PDF tool on this site, then try again.' : 'This PDF could not be opened for changes. It may be damaged.'); }
+      var w = await guard(getWorker(lang));
+      for (var k = 0; k < list.length; k++) {
+        if (cancelled) break;
+        var n = list[k], li = chips[n], pre = 'Page ' + (n + 1) + ' (' + (k + 1) + ' of ' + list.length + '): ';
+        li.className = 'run';
+        var page = await pdf.getPage(n + 1);
+        if (skip) {
+          var has = await existingText(page);
+          if (has.replace(/\s/g, '').length >= 20) { li.className = 'done skip'; li.title = 'Already had text'; texts.push({ n: n, text: has }); skipped++; page.cleanup(); continue; }
+        }
+        tell(pre + 'drawing the page…', k / list.length * 100);
+        var v1 = page.getViewport({ scale: 1 }), scale = Math.min(scale0, Math.sqrt(MAXPX / (v1.width * v1.height)), 5000 / Math.max(v1.width, v1.height));
+        var vp = page.getViewport({ scale: scale }), c = document.createElement('canvas');
+        c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: x, viewport: vp }).promise;
+        page.cleanup();
+        if (cancelled) break;
+        progress = (function (kk, p) { return function (q) { tell(p + 'reading text ' + Math.round(q * 100) + '%', (kk + q) / list.length * 100); }; })(k, pre);
+        var OUTF = { text: true, blocks: true, hocr: false, tsv: false };
+        var r = await guard(w.recognize(c, {}, OUTF)), best = r.data, bestScore = score(r.data), angle = 0;
+        // Pages scanned sideways or upside down: try the other ways round and keep the clearest reading.
+        if (!cancelled && (sideways(r.data) || (r.data.confidence < 55 && (r.data.words || []).length >= 4))) {
+          var side = sideways(r.data), tries = side ? [90, 270] : [180, 90, 270];
+          if (side) bestScore *= 0.5; // word boxes standing on end cannot be laid over the page, so a turned reading wins unless it is much worse
+          for (var a = 0; a < tries.length && !cancelled; a++) {
+            progress = (function (kk, p) { return function (q) { tell(p + 'trying the page turned ' + tries[a] + '°… ' + Math.round(q * 100) + '%', (kk + q) / list.length * 100); }; })(k, pre);
+            var rr = await guard(w.recognize(turn(c, tries[a]), {}, OUTF)), sc = score(rr.data);
+            if (sc > bestScore * 1.15) { best = rr.data; bestScore = sc; angle = tries[a]; }
+          }
+        }
+        var W0 = c.width, H0 = c.height;
+        c.width = c.height = 0;
+        var lines = (best.lines || []).filter(function (l) { return l.confidence > 15 && l.text.trim(); });
+        var count = lines.reduce(function (a, l) { return a + l.words.length; }, 0);
+        results[n] = { vp: vp, scale: scale, lines: lines, back: back(angle, W0, H0) };
+        texts.push({ n: n, text: pageText(lines) });
+        words += count; read++;
+        li.className = count ? 'done' : 'err'; li.title = count ? count + ' words' + (angle ? ', page turned ' + angle + '°' : '') : 'No text found';
+      }
+      progress = null;
+      if (cancelled) { PT.say('', 'Cancelled. Nothing was changed.'); return; }
+      if (file !== doc) return;
+      tell('Building the searchable PDF…', 99);
+      var fontRef = addFont(lib), pagesLib = lib.getPages();
+      Object.keys(results).forEach(function (n) { if (results[n].lines.length) addLayer(lib, pagesLib[n], fontRef, results[n]); });
+      var out = await lib.save({ useObjectStreams: true });
+      var base = PT.base(file.name) || 'document';
+      PT.done(out, base + '-searchable.pdf', 'application/pdf');
+      var all = texts.sort(function (a, b) { return a.n - b.n; }).map(function (t) { return (list.length > 1 ? '--- Page ' + (t.n + 1) + ' ---\n' : '') + (t.text || '(no text found)'); }).join('\n\n');
+      $('ocpText').value = all; $('ocpText').hidden = $('ocpTextLbl').hidden = false;
+      makeTxt(base);
+      $('copy').hidden = false;
+      var secs = (performance.now() - t0) / 1000;
+      var note = (read ? 'Read ' + read + (read === 1 ? ' page' : ' pages') + ', ' + fmtNum(words, 0) + ' words' : 'No pages needed reading') + (skipped ? ' · ' + skipped + ' already had text and ' + (skipped === 1 ? 'was' : 'were') + ' kept as it is' : '') + ' · ' + (secs < 60 ? secs.toFixed(0) + ' s' : (secs / 60).toFixed(1) + ' min');
+      if (read && !words) PT.say('bad', note + '. No words were found. Check the language, try High quality, or make sure the pages are not blank or handwritten.');
+      else PT.say('ok', note + '. Search the PDF with Ctrl+F (or Find on a phone). Check important words: reading scans is never perfect.');
+      $('dl').hidden = false;
+    } catch (e) {
+      if (cancelled) PT.say('', 'Cancelled. Nothing was changed.');
+      else {
+        PT.say('bad', e && e.message && !/^\d+$/.test(e.message) ? e.message : 'The text reader could not run on this device. Try fewer pages or Normal quality.');
+        if (worker && /abort|memory|terminated/i.test(String(e && e.message))) { try { worker.terminate(); } catch (x) {} worker = null; workerLang = ''; }
+      }
+    } finally {
+      progress = null; running = false; $('notice').hidden = true; $('stop').hidden = true; $('drop').removeAttribute('aria-busy');
+      $('go').disabled = !pdf;
+      Array.prototype.forEach.call($('plist').querySelectorAll('li.run'), function (li) { li.className = ''; });
+    }
+  });
+  function makeTxt(base) {
+    if (txtUrl) URL.revokeObjectURL(txtUrl);
+    txtUrl = URL.createObjectURL(new Blob([$('ocpText').value.replace(/\r?\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' }));
+    $('dltxt').href = txtUrl; $('dltxt').download = (base || 'document') + '.txt'; $('dltxt').hidden = !$('ocpText').value.trim();
+  }
+  $('ocpText').addEventListener('input', function () { makeTxt(file ? PT.base(file.name) : 'document'); });
+  $('copy').addEventListener('click', function () { copyText($('ocpText').value, $('copy')); });
+})();
+</script>

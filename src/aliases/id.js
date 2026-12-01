@@ -1,6 +1,11 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: id
 module.exports = {
+"online-whiteboard":["papan tulis online","whiteboard online gratis","papan gambar","papan tulis digital"],
+"chart-maker":["membuat grafik","pembuat diagram","diagram lingkaran online","grafik batang"],
+"image-to-svg":["gambar ke svg","png ke svg","ubah gambar jadi vektor","vektor logo"],
+"ocr-pdf":["ocr pdf","pdf hasil scan ke teks","membuat pdf bisa dicari","ubah scan pdf jadi teks"],
+"pdf-to-excel":["pdf ke excel","ubah pdf ke excel","konversi pdf ke excel","ambil tabel dari pdf"],
 "meeting-minutes":["notulen rapat","contoh notulen rapat","catatan rapat","notulensi"],
 "event-budget-planner":["anggaran pernikahan","perencana anggaran acara","anggaran pesta","biaya per tamu","budget nikah"],
 "vehicle-service-tracker":["catatan servis kendaraan","konsumsi bbm","pengingat ganti oli","biaya kendaraan","servis motor"],

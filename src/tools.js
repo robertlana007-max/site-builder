@@ -8097,5 +8097,215 @@ module.exports = [
       ]
     ],
     "icon": "<path d=\"M8 3h8v3H8z\"/><path d=\"M16 4.5h2a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1h2\"/><path d=\"M8.5 11l1.2 1.2 2-2.2M13.5 11.5H16M8.5 16l1.2 1.2 2-2.2M13.5 16.5H16\"/>"
+  },
+  {
+    "slug": "pdf-to-excel",
+    "cat": "PDF tools",
+    "name": "PDF to Excel",
+    "title": "PDF to Excel Converter - Tables to XLSX & CSV, Free",
+    "desc": "Convert tables in a PDF to Excel or CSV. Cells line up, amounts become real numbers (1,234.50 or 1.234,50). Pick pages. Private, works in your browser.",
+    "card": "Turn PDF tables into Excel sheets.",
+    "intro": "Get the tables out of a PDF and into a spreadsheet without retyping. The tool reads where every word sits on the page, uses the table lines or the gaps between columns to rebuild rows and columns, and turns amounts such as 1,234.50, 1.234,50, $45, (12.00) and 5% into real numbers you can add up. Choose one sheet per page or all pages in one sheet, pick only the pages you need, then download an Excel .xlsx file or a CSV. Your PDF never leaves your device.",
+    "steps": [
+      "Drop your PDF on the box and, if you like, type the pages you need.",
+      "Choose one sheet per page or all pages in one sheet, and tables only or all text.",
+      "Press Find tables and check the preview: coloured cells are real numbers.",
+      "Download the Excel (.xlsx) or CSV file."
+    ],
+    "faq": [
+      [
+        "Does it work with scanned PDFs?",
+        "Scanned pages are pictures with no text to read, so the tool tells you when a page is scanned. Make the PDF searchable first with the free OCR PDF tool, then convert the new file here."
+      ],
+      [
+        "Will numbers be real numbers in Excel?",
+        "Yes. Thousands separators, decimal commas, currency signs, percentages, minus signs and accounting brackets are understood, so 1.234,50 becomes 1234.5 and (45.00) becomes -45. Codes with leading zeros such as 007 stay as text."
+      ],
+      [
+        "Can I put every page in one sheet?",
+        "Yes. Choose \"All pages in one sheet\" to stack the pages under each other, which suits a long table that runs across pages. Or keep one sheet per page."
+      ],
+      [
+        "What if the columns come out wrong?",
+        "Tables with border lines are read from the lines; tables without lines from the empty gaps. If columns are joined or split, switch the border lines option or choose Tables only, then press Find tables again."
+      ],
+      [
+        "Which CSV separator should I choose?",
+        "Comma works for most spreadsheet apps. If your Excel uses a decimal comma (common in Europe and South America), choose semicolon so the file opens in the right columns."
+      ],
+      [
+        "Is my PDF uploaded?",
+        "No. The PDF is read and converted entirely in your browser and never leaves your device."
+      ]
+    ],
+    "icon": "<path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3v5h5M8 12h8M8 15.5h8M8 19h8M12 12v7\"/>"
+  },
+  {
+    "slug": "ocr-pdf",
+    "cat": "PDF tools",
+    "name": "OCR PDF",
+    "title": "OCR PDF - Make Scanned PDFs Searchable, Free & Private",
+    "desc": "Make a scanned PDF searchable and copyable. Reads the text in 12 languages and adds an invisible text layer over your scan. Export text too. No upload.",
+    "card": "Make scanned PDFs searchable.",
+    "intro": "Turn a scanned PDF into a searchable one. Each page is read with an on-device text reader and the words are added as an invisible layer exactly over the printed words, so Ctrl+F, text selection and copy work while the scan itself stays untouched. Choose from 12 languages, follow the progress page by page, cancel at any time, and also save the recognised text as a .txt file. Pages that already have text can be skipped. Nothing is uploaded.",
+    "steps": [
+      "Drop your scanned PDF on the box.",
+      "Choose the language of the text, and the pages if you only need some.",
+      "Press Make PDF searchable and watch each page being read.",
+      "Download the searchable PDF, or copy or save the text."
+    ],
+    "faq": [
+      [
+        "What does OCR mean?",
+        "OCR (optical character recognition) reads the letters in a picture and turns them into real text. Here the text is placed invisibly over your scan, so the PDF looks the same but can be searched and copied."
+      ],
+      [
+        "Will my scan look different?",
+        "No. The page images are kept exactly as they were. Only a hidden text layer is added, so the file grows a little."
+      ],
+      [
+        "Which languages can it read?",
+        "English, Arabic, Chinese (Simplified), French, German, Hindi, Indonesian, Portuguese, Russian, Spanish, Turkish and Urdu, plus English mixed with any of them. Language data downloads once from this site, then works offline."
+      ],
+      [
+        "How accurate is it?",
+        "Clear printed text at 300 dpi is usually read very well. Blurry photos, unusual fonts and handwriting give more mistakes, so check important names and numbers."
+      ],
+      [
+        "Can I get just the text?",
+        "Yes. After reading, the text is shown below the buttons. Correct it if needed, then copy it or download it as a .txt file."
+      ],
+      [
+        "Is my document uploaded?",
+        "No. Reading happens in your browser on your device, and the PDF never leaves it."
+      ]
+    ],
+    "icon": "<path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4\"/><path d=\"M14 3v5h5v3\"/><circle cx=\"16.5\" cy=\"16.5\" r=\"3.5\"/><path d=\"M19 19l2.5 2.5M8 11h4M8 14.5h3\"/>"
+  },
+  {
+    "slug": "image-to-svg",
+    "cat": "Image tools",
+    "name": "Image to SVG",
+    "title": "Image to SVG Converter - Vectorize PNG & JPG Free",
+    "desc": "Convert PNG or JPG to SVG vector. Trace logos in a few colours or drawings as black-and-white line art, with detail, smoothing and speck cleanup. No upload.",
+    "card": "Trace PNG or JPG into a vector SVG.",
+    "intro": "Turn a picture into a sharp vector you can scale to any size. Colour mode groups the image into the number of colours you choose and traces every area as a smooth shape, which is ideal for logos, icons, stickers and clip art. Line-art mode makes clean black-and-white outlines from drawings, signatures and stamps. Adjust detail, smoothing and speck removal, compare the result with the original side by side, then download the SVG or a sharp PNG. Everything runs in your browser.",
+    "steps": [
+      "Drop a PNG, JPG or other image on the box, or paste one.",
+      "Choose Colour shapes or Black & white line art.",
+      "Adjust colours, detail, smoothing and specks while you watch the preview.",
+      "Download the SVG or PNG, or copy the SVG code."
+    ],
+    "faq": [
+      [
+        "What is the difference between PNG and SVG?",
+        "A PNG is made of pixels and gets blurry when enlarged. An SVG is made of shapes described by maths, so it stays sharp at any size, from an icon to a billboard."
+      ],
+      [
+        "Which images convert best?",
+        "Logos, icons, cartoons, drawings and signatures with clear edges and few colours. Photos can be traced for a poster look, but the files get large."
+      ],
+      [
+        "Can I use the SVG with a Cricut or laser cutter?",
+        "Yes. Use line-art mode or a low number of colours, remove specks, and tick the see-through background option for clean cutting paths."
+      ],
+      [
+        "How do I make the background transparent?",
+        "Tick \"Make the white background see-through\". White areas are left out of the SVG."
+      ],
+      [
+        "Why is my SVG file so big?",
+        "Many colours, high detail and noisy photos create thousands of shapes. Use fewer colours, more smoothing or remove bigger specks."
+      ],
+      [
+        "Is my image uploaded?",
+        "No. The tracing runs in your browser and the image never leaves your device."
+      ]
+    ],
+    "icon": "<path d=\"M4 18c3-9 6-12 9-12M13 6c4 0 6 6 7 12\"/><rect x=\"2\" y=\"16\" width=\"4\" height=\"4\" rx=\".5\"/><rect x=\"11\" y=\"4\" width=\"4\" height=\"4\" rx=\".5\"/><rect x=\"18\" y=\"16\" width=\"4\" height=\"4\" rx=\".5\"/>"
+  },
+  {
+    "slug": "chart-maker",
+    "cat": "Calculators",
+    "name": "Chart Maker",
+    "title": "Chart Maker - Bar, Line, Pie Charts from Data, Free",
+    "desc": "Make bar, column, line, area, pie, donut and scatter charts from pasted data or CSV. Titles, colours, labels, currency formats. Download PNG or SVG.",
+    "card": "Bar, line and pie charts from your data.",
+    "intro": "Make a clean chart from your numbers in seconds. Paste a table from Excel or Google Sheets, or open a CSV, and choose a column, bar, line, area, pie, donut or scatter chart. Add a title, axis labels and a source note, pick colour-blind-friendly colours or your own, show values on the chart, stack series, and format numbers as plain numbers, money in your currency, or percentages in your country's style. Download a sharp PNG or SVG, copy the image, or print it. Your data stays on your device.",
+    "steps": [
+      "Paste your table: names in the first row, labels in the first column.",
+      "Choose the chart type, then add a title and axis labels.",
+      "Pick colours, the legend and the number format.",
+      "Download PNG or SVG, copy the image, or print."
+    ],
+    "faq": [
+      [
+        "How should my data be laid out?",
+        "Put the series names in the first row and the labels (such as months or products) in the first column, with numbers in the other columns. For example: Month, Sales, Costs then Jan, 120, 80. Press Example data to see it."
+      ],
+      [
+        "Can I paste straight from Excel or Google Sheets?",
+        "Yes. Copy the cells and paste them into the box. Comma, semicolon and tab-separated data all work, and so do numbers like 1,234.5, 1.234,5, €20 or 12%."
+      ],
+      [
+        "Which chart should I use?",
+        "Columns or bars compare amounts, lines and areas show change over time, pie and donut show parts of one whole, and scatter shows how two measurements relate."
+      ],
+      [
+        "Can I show money in my currency?",
+        "Yes. Under \"Number format, size and background\" choose Money and any of more than 45 currencies, plus the number style of your country."
+      ],
+      [
+        "Are the colours colour-blind friendly?",
+        "The default palettes are chosen so neighbouring colours stay distinct for common types of colour blindness, and you can also show values on the chart."
+      ],
+      [
+        "Is my data saved or uploaded?",
+        "Your last chart is kept in this browser so it is there when you return. Nothing is uploaded. Use Save chart file to keep a copy."
+      ]
+    ],
+    "icon": "<path d=\"M4 20h16\"/><rect x=\"5\" y=\"11\" width=\"3\" height=\"7\" rx=\".5\"/><rect x=\"10.5\" y=\"6\" width=\"3\" height=\"12\" rx=\".5\"/><rect x=\"16\" y=\"13\" width=\"3\" height=\"5\" rx=\".5\"/><path d=\"M5 8l5-4 4 3 5-4\" opacity=\".7\"/>"
+  },
+  {
+    "slug": "online-whiteboard",
+    "cat": "Generators",
+    "name": "Online Whiteboard",
+    "title": "Online Whiteboard - Free Drawing Board, No Sign-up",
+    "desc": "Free online whiteboard: pen, highlighter, shapes, arrows, text and sticky notes on an infinite canvas. Touch and stylus pressure. Saves boards. PNG, SVG, PDF.",
+    "card": "Draw, write and plan on an endless board.",
+    "intro": "A free whiteboard that works in your browser, on a computer, a tablet or a phone. Draw with a smooth pen that responds to stylus pressure, highlight, erase, and add lines, arrows, rectangles, ellipses, text and sticky notes. Select and move anything, undo and redo, and pan and zoom around an endless board with a grid, dots or a plain background. Keep several boards that save themselves in this browser, then export them as PNG, SVG or PDF, print them, or back them up to a file. No account and no uploads.",
+    "steps": [
+      "Pick a tool, a colour and a size from the toolbar.",
+      "Draw, write, add shapes and sticky notes; use two fingers or the hand tool to move around.",
+      "Select things to move, copy, recolour or delete them; Undo fixes mistakes.",
+      "Name your board, then download PNG, SVG or PDF, or back up all boards."
+    ],
+    "faq": [
+      [
+        "Is my whiteboard saved?",
+        "Yes. Every change saves automatically in this browser on this device, and you can keep several boards. Use Back up all boards to save a file you can restore elsewhere."
+      ],
+      [
+        "Does it work with a stylus or Apple Pencil?",
+        "Yes. Pressure makes lines thicker or thinner where the pen reports it, and while a stylus is in use your fingers move the board instead of drawing, so your palm does not leave marks."
+      ],
+      [
+        "How do I move around and zoom?",
+        "Use two fingers to pan and pinch, the hand tool, or the mouse wheel. Ctrl + scroll or the + and − buttons zoom. Press the percentage to fit everything on screen."
+      ],
+      [
+        "Can I share or print my board?",
+        "Download it as a PNG picture, a sharp SVG or a one-page PDF, or press Print. Then send the file however you like."
+      ],
+      [
+        "Can several people draw together?",
+        "Not at the same time: this board lives on your device. Share your screen in a video call, or send an exported file or backup."
+      ],
+      [
+        "Is it private?",
+        "Yes. Nothing you draw is uploaded. Boards stay in this browser until you delete them."
+      ]
+    ],
+    "icon": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"1.5\"/><path d=\"M12 16v4M8 20h8M6.5 12.5c1.5-3 3-4 4.5-2s3 1 4.5-2\"/>"
   }
 ];
