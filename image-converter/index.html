@@ -135,7 +135,7 @@
 <div class="preview"><img id="prev" alt="Converted preview" hidden></div>
 <script>
 (function () {
-  var src = null, note = '', name = 'image', lastUrl = null, EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+  var src = null, see = false, note = '', name = 'image', lastUrl = null, EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   // An animated GIF has a loop marker or more than one frame control block.
   function isAnimated(d) {
     var frames = 0;
@@ -152,7 +152,14 @@
     loadImage(f, function (img) {
       if (!img && (/\.hei[cf]$/i.test(f.name) || /hei[cf]/i.test(f.type))) return say('bad', 'This is a HEIC photo (the iPhone format), which this browser cannot open. Convert it to JPG first with the HEIC to JPG tool, then come back.');
       if (!img) return say('bad', 'Could not read that image. Please choose a PNG, JPG, WebP, GIF or BMP file.');
-      src = img; $('go').disabled = false;
+      src = img; $('go').disabled = false; see = false;
+      if (/png|webp|gif|svg|bmp/i.test(f.type)) { // does it have see-through pixels? (checked on a small copy)
+        var t = document.createElement('canvas'), k = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight));
+        t.width = Math.max(1, Math.round(img.naturalWidth * k)); t.height = Math.max(1, Math.round(img.naturalHeight * k));
+        var tc = t.getContext('2d'); tc.drawImage(img, 0, 0, t.width, t.height);
+        var px = tc.getImageData(0, 0, t.width, t.height).data;
+        for (var i = 3; i < px.length; i += 4) if (px[i] < 250) { see = true; break; }
+      }
       say('', f.name + ' · ' + img.naturalWidth + ' × ' + img.naturalHeight + ' px · ' + fmtBytes(f.size));
       if (f.type === 'image/gif' || /\.gif$/i.test(f.name)) f.arrayBuffer().then(function (buf) {
         if (src !== img) return;
@@ -176,7 +183,7 @@
       lastUrl = URL.createObjectURL(b);
       $('prev').src = lastUrl; $('prev').hidden = false;
       $('dl').href = lastUrl; $('dl').download = name + '.' + EXT[type]; $('dl').hidden = false;
-      say('ok', 'Converted to ' + EXT[type].toUpperCase() + ' · ' + fmtBytes(b.size) + (note ? ' ·' + note : ''));
+      say('ok', 'Converted to ' + EXT[type].toUpperCase() + ' · ' + fmtBytes(b.size) + (note ? ' ·' + note : '') + (see && type === 'image/jpeg' ? ' · JPG has no transparency, so see-through areas became white. Pick PNG or WebP to keep them.' : ''));
     }, type, $('q').value / 100);
   });
 })();
