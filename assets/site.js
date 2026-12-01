@@ -118,6 +118,14 @@
     if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
     return (n / 1048576).toFixed(2) + ' MB';
   };
+  // A decimal comma typed into a number box ("70,5") is read by Chrome as a thousands separator (705) when the
+  // browser language writes decimals with a dot, so the visitor silently gets a 10x answer. Type a dot instead.
+  document.addEventListener('beforeinput', function (e) {
+    var t = e.target;
+    if (e.data !== ',' || !t || t.type !== 'number' || t.readOnly) return;
+    try { if ((1.5).toLocaleString(navigator.language) !== '1.5') return; } catch (x) { return; }
+    e.preventDefault(); document.execCommand('insertText', false, '.');
+  }, true);
   window.fmtNum = function (n, d) {
     var max = d == null ? (P.decimals === 'auto' ? 2 : +P.decimals) : d;
     return Number(n).toLocaleString(P.numfmt || 'en-US', { minimumFractionDigits: Math.min(d || 0, max), maximumFractionDigits: max });
