@@ -42,7 +42,8 @@ html, body { margin: 0; height: 100%; background: #10141b; overflow: hidden; }
 .tc-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .tc-legs { position: absolute; left: 8px; top: 4px; right: 90px; pointer-events: none; font-size: 12px; font-variant-numeric: tabular-nums; }
 .tc-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 20px; }
-.tc-leg.abs { position: absolute; left: 0; } .tc-phone .tc-leg.abs { flex-wrap: nowrap; white-space: nowrap; }
+.tc-leg.abs { position: absolute; left: 0; } .tc-phone .tc-leg.abs { flex-wrap: nowrap; white-space: nowrap; max-width: calc(100% - 68px); overflow: hidden; }
+.tc-leg { width: fit-content; max-width: 100%; background: color-mix(in srgb, var(--tb) 74%, transparent); border-radius: 5px; padding-inline-end: 4px; }
 .tc-leg b { font-weight: 600; }
 .tc-leg .m { color: var(--tm); }
 .tc-leg .x { pointer-events: auto; display: inline-flex; gap: 1px; }
@@ -609,9 +610,9 @@ var lastKick = 0;
 function stopPoll() { clearInterval(pollT); pollT = 0; }
 // When a market is closed (weekend) no ticks arrive, so the list would show a dash. Ask once for the last daily candle instead.
 var dLastAt = {}, dLastQ = [], dLastBusy = false;
-function dLast(list) { var now = Date.now(); list.forEach(function (sy) { if (!isD(sy) || (tick[sy] && tick[sy].c > 0) || now - (dLastAt[sy] || 0) < 60000 || dLastQ.indexOf(sy) >= 0) return; dLastAt[sy] = now; dLastQ.push(sy); });
-  if (dLastBusy) return; var next = function () { var sy = dLastQ.shift(); if (!sy) { dLastBusy = false; return; } dLastBusy = true; if (tick[sy] && tick[sy].c > 0) return next();
-    getK1(sy, '1d', 2).then(function (r) { var k = r.bars, n = k.length; if (n && !(tick[sy] && tick[sy].c > 0)) { var d = offOf(sy); tick[sy] = { c: k[n - 1].c + d, o: (n > 1 ? k[n - 2].c : k[n - 1].o) + d }; watchSoon(); } }).catch(function () {}).then(function () { setTimeout(next, 350); }); }; next(); }
+function dLast(list) { var now = Date.now(); list.forEach(function (sy) { if (!isD(sy) || (tick[sy] && tick[sy].c > 0 && tick[sy].o > 0) || now - (dLastAt[sy] || 0) < 60000 || dLastQ.indexOf(sy) >= 0) return; dLastAt[sy] = now; dLastQ.push(sy); });
+  if (dLastBusy) return; var next = function () { var sy = dLastQ.shift(); if (!sy) { dLastBusy = false; return; } dLastBusy = true; if (tick[sy] && tick[sy].c > 0 && tick[sy].o > 0) return next();
+    getK1(sy, '1d', 2).then(function (r) { var k = r.bars, n = k.length; if (n) { var d = offOf(sy), have = tick[sy] && tick[sy].c > 0; tick[sy] = { c: have ? tick[sy].c : k[n - 1].c + d, o: (n > 1 ? k[n - 2].c : k[n - 1].o) + d }; watchSoon(); } }).catch(function () {}).then(function () { setTimeout(next, 350); }); }; next(); }
 function loadTickers() {
   var all = uniq(S.watch.concat(S.alerts.map(function (a) { return a.sym; }), S.paper.pos.map(function (a) { return a.sym; }))), list = all.filter(isB), kl = all.filter(isK);
   var put = function (sy, c, op) { c += offOf(sy); op += offOf(sy); var o = tick[sy]; tick[sy] = { c: c, o: op }; if (sy !== S.sym) { if (o) checkAlerts(sy, o.c, c); checkPaper(sy, c); } };
@@ -1192,7 +1193,7 @@ function dirty() { if (softT) { clearTimeout(softT); softT = 0; } if (!raf) raf 
 // so tick-driven redraws wait until 90 ms after the last one. Touch, mouse and everything else still redraw at once.
 var softT = 0, drawnAt = 0;
 function dirtySoft() { if (raf || softT) return; var w = 90 - (performance.now() - drawnAt); if (w <= 4 || drag || pinch) return dirty(); softT = setTimeout(function () { softT = 0; dirty(); }, w); }
-function resize() { var r = stage.getBoundingClientRect(); root.classList.toggle('tc-narrow', root.clientWidth < 1520); root.classList.toggle('tc-phone', !PANE && root.clientWidth < 700); W = Math.max(60, Math.floor(r.width)); H = Math.max(60, Math.floor(r.height)); dpr = window.devicePixelRatio || 1; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); dirty(); }
+function resize() { root.classList.toggle('tc-phone', !PANE && root.clientWidth < 700); fitTop(); var r = stage.getBoundingClientRect(); root.classList.toggle('tc-phone', !PANE && root.clientWidth < 700); W = Math.max(60, Math.floor(r.width)); H = Math.max(60, Math.floor(r.height)); dpr = window.devicePixelRatio || 1; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); dirty(); }
 function niceStep(r, n) { var s = r / Math.max(1, n), m = Math.pow(10, Math.floor(Math.log10(s))), f = s / m; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * m; }
 function layout() {
   ctx.font = FONT; var ref = bars.length ? bars[bars.length - 1].c * 1.2 : 0; axW = Math.max(52, Math.ceil(ctx.measureText(fmt(ref)).width) + 16); plotW = W - axW;
@@ -1506,6 +1507,7 @@ function legend(ci) {
 // ---------- popups, dialogs, toast ----------
 function closePop() { elPop.hidden = true; elPop.textContent = ''; }
 function pop(at, items) {
+  if (at && at.hidden && U.ovf && !U.ovf.hidden) at = U.ovf;   // its button is folded into the "more buttons" menu
   elPop.textContent = '';
   if (items.nodeType) elPop.appendChild(items); else items.forEach(function (it) { if (!it) return; if (it.h) return elPop.appendChild(h('h4', { text: it.h })); var go = function (e) { if (go.done) return; go.done = 1; if (e) e.preventDefault(); closePop(); try { it.fn(); } catch (x) { toast('That did not work: ' + (x && x.message || x)); } }, b = h('button', { type: 'button', class: 'it' + (it.on ? ' on' : ''), onclick: go }); b.addEventListener('pointerdown', function (e) { go.dn = e.button === 0 || e.pointerType !== 'mouse'; go.x = e.clientX; go.y = e.clientY; }); b.addEventListener('pointerup', function (e) { if (go.dn && Math.abs(e.clientX - go.x) < 8 && Math.abs(e.clientY - go.y) < 8) go(e); }); if (it.ic) b.appendChild(h('span', { html: svg(it.ic, 18), style: 'display:inline-flex' })); b.appendChild(document.createTextNode(it.t)); if (it.small) b.appendChild(h('small', { text: it.small })); if (it.star != null) { var sb = h('span', { class: 'tc-star' + (it.star ? ' on' : ''), role: 'button', title: it.starT || (it.star ? 'Remove from the top bar' : 'Show in the top bar'), text: it.star ? '★' : '☆' }), stop = function (e) { e.stopPropagation(); }; sb.addEventListener('pointerdown', stop); sb.addEventListener('pointerup', stop); sb.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); it.onStar(); }); b.appendChild(sb); } elPop.appendChild(b); });
   elPop.hidden = false; var rr = root.getBoundingClientRect(), x, y;
@@ -1988,6 +1990,7 @@ function buildTop() {
   elTop.appendChild(tb('sun', 'Light or dark chart', function () { S.dark = !S.dark; root.classList.toggle('tc-dark', S.dark); save(); dirty(); }));
   elTop.appendChild(tb('gear', 'Chart settings', settings));
   U.side = tb('list', 'Watchlist, alerts, live trades and order book', function () { var was = bookOn(); S.side = !S.side; elSide.hidden = !S.side; save(); syncTop(); resize(); tapeSoon(); bookSoon(); if (was !== bookOn()) connect(); }); elTop.appendChild(U.side);
+  U.ovf = tb('<circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/>', 'More buttons: the ones that did not fit on this screen', function () { var L = [].slice.call(elTop.querySelectorAll('button[data-of]')); pop(U.ovf, [{ h: 'More buttons' }].concat(L.map(function (b) { return { t: String(b.title || b.textContent).split(/[:.]/)[0].slice(0, 46), fn: function () { b.click(); } }; }))); }, null, { 'data-pop': 1 }); U.ovf.hidden = true; elTop.appendChild(U.ovf);
   U.full = tb('full', 'Full screen', function () { setFull(!root.classList.contains('tc-full')); }); elTop.appendChild(U.full);
   [elTop.firstChild, U.sets, U.acct].forEach(function (c) { if (c) c.classList.add('keep-m'); }); if (PANE) [elTop.firstChild, U.sets, U.side, U.full, U.acct].forEach(function (c) { if (c) c.classList.add('hid-pane'); });
   Array.prototype.forEach.call(elTop.children, function (c) { if (c !== elTop.firstChild && c !== U.sym && U.tfs.indexOf(c) < 0 && c !== U.tfMore && c !== U.type && c.id !== 'tcLive' && !c.classList.contains('tc-sp')) c.classList.add('hid-ph'); });
@@ -2264,7 +2267,7 @@ function onUser(u) {
     fbUnsub = ref.onSnapshot(function (s2) { var c = s2.exists && s2.data().charts; if (!c || !c.d || c.dev === DEV) return; try { if (applyRemote(JSON.parse(c.d), c.t)) toast('Updated from your account'); } catch (e) {} }, function () {});
   }).catch(function () { toast('Could not reach your account right now. Everything is still saved on this device.'); });
 }
-function syncAcct() { if (!U.acct) return; U.acct.lastChild.textContent = fbUser ? String(fbUser.displayName || fbUser.email || 'Account').split(/[ @]/)[0].slice(0, 14) : 'Sign in'; U.acct.classList.toggle('on', !!fbUser); U.acct.title = fbUser ? 'Signed in: your chart is saved to your account' : 'Sign in to save your chart to your account'; }
+function syncAcct() { if (!U.acct) return; U.acct.lastChild.textContent = fbUser ? String(fbUser.displayName || fbUser.email || 'Account').split(/[ @]/)[0].slice(0, 14) : 'Sign in'; U.acct.classList.toggle('on', !!fbUser); U.acct.title = fbUser ? 'Signed in: your chart is saved to your account' : 'Sign in to save your chart to your account';  fitTop(); }
 function authWhy(e) {
   var c = (e && e.code) || (e && e.message) || '';
   return /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c) ? 'The email or password is not right. Check them, or press Create account if you are new.' : /email-already-in-use/.test(c) ? 'There is already an account with this email. Press Sign in instead.' : /weak-password/.test(c) ? 'Choose a password with at least 6 characters.' : /invalid-email|missing-email/.test(c) ? 'That email address does not look right.' : /missing-password/.test(c) ? 'Type your password.' : /too-many-requests/.test(c) ? 'Too many tries. Wait a few minutes and try again.' : /popup-blocked/.test(c) ? 'Your browser blocked the Google window. Allow pop-ups for this site and try again.' : /popup-closed|cancelled-popup/.test(c) ? '' : /network|^net$/.test(c) ? 'No internet connection, or the sign-in service is blocked. Check it and try again.' : 'Something went wrong. Please try again.';
@@ -2702,7 +2705,7 @@ function autoMark(what) {
 // (This keeps the mode out of sight; it is not a lock, because everything on a web page runs on the visitor's device.)
 var OWNH = '6c914e89652c2c2febfca3745f4338e6fadf48bb295212344ada45a8aa153af3', OWNER = false, ownSeen = null;
 function ownCheck() { var em = '', u = fbUser; if (u) { em = u.email || ''; if (!em && u.providerData) u.providerData.forEach(function (q) { if (!em && q && q.email) em = q.email; }); } em = String(em).trim().toLowerCase(); var gm = /^([^@]+)@(gmail|googlemail)\.com$/.exec(em); if (gm) em = gm[1].replace(/\./g, '').replace(/\+.*$/, '') + '@gmail.com';   // Gmail ignores dots and anything after a plus
-  if (em === ownSeen) return; ownSeen = em; var set = function (v) { if (U.own) U.own.hidden = !v; if (OWNER === v) return; OWNER = v; ictC = null; if (v && S.own == null) { ownToggle(); return; } dirty(); };
+  if (em === ownSeen) return; ownSeen = em; var set = function (v) { if (U.own && U.own.hidden !== !v) { U.own.hidden = !v; fitTop(); } if (OWNER === v) return; OWNER = v; ictC = null; if (v && S.own == null) { ownToggle(); return; } dirty(); };
   if (!em || !window.crypto || !crypto.subtle || !window.TextEncoder) return set(false); crypto.subtle.digest('SHA-256', new TextEncoder().encode('gtn-owner-v2|' + em)).then(function (buf) { set(Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('') === OWNH); }).catch(function () { set(false); }); }
 setInterval(ownCheck, 2500);
 window.__fmt0 = function (v) { return fmt(v); };
@@ -3128,11 +3131,16 @@ function shareLink() {
   var pic = null, copyPic = function (fall) { if (!pic) { toast('The picture is not ready yet, try again'); return; } try { navigator.clipboard.write([new ClipboardItem({ 'image/png': pic })]).then(function () { toast(fall ? 'Picture copied. Open WhatsApp or Telegram and paste it (Ctrl+V).' : 'Picture copied. Paste it anywhere (Ctrl+V).'); }, function () { snapshot(); }); } catch (e) { snapshot(); } }; snapBlob(function (bl) { pic = bl; });
   try { navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
 }
-var VER = '2 Dec, build 102';
+var VER = '2 Dec, build 103';
 var TFDEF = ['1s', '5s', '1m', '5m', '15m', '1h', '4h', '1d', '1w', '1M'];
 function tfList() { return (S.tfq && S.tfq.length ? S.tfq : TFDEF).filter(function (x) { return TFS.some(function (t) { return t[0] === x; }); }).slice().sort(function (a, b) { var f = function (k) { for (var i = 0; i < TFS.length; i++) if (TFS[i][0] === k) return TFS[i][1]; return 0; }; return f(a) - f(b); }); }
+// The top bar must never push buttons off the screen: first the words next to the icons go, then the least used buttons fold into "more buttons".
+function fitTop() { if (PANE || !elTop || !U.ovf) return; [].forEach.call(elTop.querySelectorAll('button[data-of]'), function (b) { b.hidden = false; b.removeAttribute('data-of'); }); U.ovf.hidden = true; if (root.classList.contains('tc-phone')) { root.classList.add('tc-narrow'); return; }
+  var over = function () { return elTop.scrollWidth > elTop.clientWidth + 1; }; root.classList.remove('tc-narrow'); if (!over()) return; root.classList.add('tc-narrow'); if (!over()) return; U.ovf.hidden = false;
+  var order = ['Copy a link', 'Save chart as image', 'Light or dark', 'Economic calendar', 'Strategy tester', 'Market screener', 'Match your MT5', 'Compare with', 'Paper trade', 'Bar replay', 'Find anything', 'Redo', 'Undo', 'Full screen', 'Layouts and saved', 'Add a price alert', 'Sign', 'Chart settings', 'Show or hide the drawing'], btns = [].slice.call(elTop.querySelectorAll('button'));
+  for (var i = 0; i < order.length && over(); i++) btns.forEach(function (b) { if (!b.hidden && b !== U.ovf && String(b.title || '').indexOf(order[i]) === 0) { b.hidden = true; b.setAttribute('data-of', '1'); } }); }
 function buildTfs() { (U.tfs || []).forEach(function (b) { b.remove(); }); var own = !!(S.tfq && S.tfq.length), L = tfList(); U.tfKey = L.join(); U.tfs = L.map(function (tf, i) { var b = tb(null, TFNAME[tf] || tf, function () { setTf(tf); }, tf === '1d' ? 'D' : tf === '1w' ? 'W' : tf === '1M' ? 'M' : tfShort(tf)); b._tf = tf; b.classList.add('tf'); if (own ? (L.length <= 6 || i >= L.length - 6 || tf === S.tf) : /^(1m|5m|15m|1h|4h|1d)$/.test(tf)) b.classList.add('tfp'); if (U.tfMore && U.tfMore.parentNode === elTop) elTop.insertBefore(b, U.tfMore); else elTop.appendChild(b); return b; }); }
-function tfStar(tf) { var L = tfList(), i = L.indexOf(tf); if (i >= 0) { if (L.length <= 1) { toast('Keep at least one time frame in the top bar'); return; } L.splice(i, 1); } else { if (L.length >= 14) { toast('The top bar holds up to 14 time frames. Remove one first.'); return; } L.push(tf); } S.tfq = L; save(); buildTfs(); syncTop(); U.tfMore.click(); }
+function tfStar(tf) { var L = tfList(), i = L.indexOf(tf); if (i >= 0) { if (L.length <= 1) { toast('Keep at least one time frame in the top bar'); return; } L.splice(i, 1); } else { if (L.length >= 14) { toast('The top bar holds up to 14 time frames. Remove one first.'); return; } L.push(tf); } S.tfq = L; save(); buildTfs(); syncTop(); fitTop(); U.tfMore.click(); }
 function customTf() {
   var num = h('input', { type: 'number', min: '1', step: '1', value: 45 }), unit = h('select', {}, [h('option', { value: 1, text: 'minutes' }), h('option', { value: 60, text: 'hours' }), h('option', { value: 1440, text: 'days' })]);
   modal('Custom interval', h('div', {}, [h('div', { class: 'tc-f' }, [h('label', { text: 'One candle every' }), h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:6px' }, [num, unit])]), h('p', { class: 'tc-empty', style: 'padding:10px 0 0', text: 'Any length from 2 minutes to 30 days, for example 45 minutes, 3 hours or 2 days. It is built from smaller candles and keeps moving live.' })]), [{ t: 'Cancel', fn: function () {} }, { t: 'Add', pri: 1, fn: function () { var m = Math.round(+num.value) * +unit.value; if (!(m >= 2 && m <= 43200)) { toast('Choose between 2 minutes and 30 days'); return false; } if (S.ctf.indexOf(m) < 0) S.ctf.push(m); var n = regTf(m); save(); setTf(n); } }]);
