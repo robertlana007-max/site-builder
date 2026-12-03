@@ -19,11 +19,11 @@
   // Keep everything pinned on either side; for the rest, the more recently changed side wins.
   function merge(local, remote) {
     remote = remote || {};
-    var r = { favs: remote.favs || [], recent: remote.recent || [], inputs: remote.inputs || {}, prefs: remote.prefs || null, t: +remote.t || 0 };
+    var r = { favs: remote.favs || [], recent: remote.recent || [], inputs: remote.inputs || {}, prefs: remote.prefs || null, t: +remote.t || 0, my: remote.my || null };
     var newer = local.t >= r.t ? local : r, older = newer === local ? r : local, inputs = {}, k;
     for (k in older.inputs) inputs[k] = older.inputs[k];
     for (k in newer.inputs) inputs[k] = newer.inputs[k];
-    return { favs: uniq(local.favs.concat(r.favs)), recent: uniq(newer.recent.concat(older.recent)).slice(0, 12), inputs: inputs, prefs: newer.prefs || older.prefs || local.prefs, t: Math.max(local.t, r.t) };
+    return { favs: uniq(local.favs.concat(r.favs)), recent: uniq(newer.recent.concat(older.recent)).slice(0, 12), inputs: inputs, prefs: newer.prefs || older.prefs || local.prefs, t: Math.max(local.t, r.t), my: newer.my || older.my || {} }; // my: the My space layout
   }
   function push() {
     if (!doc) return;
@@ -36,8 +36,8 @@
   }
   // Only these fields belong to the tools. Other fields in the same document (the Live Charts page keeps
   // its data in "charts") must be left alone, so writes replace these fields and nothing else.
-  var OWN = { mergeFields: ['favs', 'recent', 'inputs', 'prefs', 't'] };
-  function own(s) { return { favs: s.favs || [], recent: s.recent || [], inputs: s.inputs || {}, prefs: s.prefs === undefined ? null : s.prefs, t: +s.t || 0 }; }
+  var OWN = { mergeFields: ['favs', 'recent', 'inputs', 'prefs', 't', 'my'] };
+  function own(s) { return { favs: s.favs || [], recent: s.recent || [], inputs: s.inputs || {}, prefs: s.prefs === undefined ? null : s.prefs, t: +s.t || 0, my: s.my || {} }; }
   // Plain-language messages for the errors people actually hit.
   function why(e) {
     var c = (e && e.code) || '';
