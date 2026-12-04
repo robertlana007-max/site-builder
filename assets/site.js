@@ -40,12 +40,14 @@
     contrast: false, gray: false, underline: false, bigtargets: false, focus: false, letters: false,
     popular: true, welcome: true, sections: true, homecat: '', order: 'cat',
     toolbar: true, guides: true, related: true, units: 'metric', imgfmt: 'auto', quality: 'auto', pdfres: 'auto',
-    numfmt: 'en-US', decimals: 'auto', shortcuts: true, lite: false };
+    numfmt: 'en-US', decimals: 'auto', shortcuts: true, lite: false,
+    badges: true, // personal: badges = achievements and streaks (assets/personal.js)
+    festive: true }; // festivals: festival and season looks (assets/festivals.js)
   var P = PREF;
   // attribute on <html> for every on/off or choice setting that only changes the look
   var LOOK = { font: 'font', lineh: 'lineh', width: 'width', cards: 'cards', icons: 'icons', bgstyle: 'bg' };
   var FLAGS = { contrast: 'contrast', gray: 'gray', underline: 'underline', bigtargets: 'bigtargets', focus: 'focus', letters: 'letters' };
-  var OFFS = { sticky: 'nosticky', popular: 'nopopular', welcome: 'nowelcome', sections: 'nosections', toolbar: 'notoolbar', guides: 'noguides', related: 'norelated' };
+  var OFFS = { sticky: 'nosticky', popular: 'nopopular', welcome: 'nowelcome', sections: 'nosections', toolbar: 'notoolbar', guides: 'noguides', related: 'norelated', festive: 'nofest' }; // nofest: festivals.js
   function rawState() { try { return JSON.parse(localStorage.getItem('gtn1')) || {}; } catch (e) { return {}; } }
   function prefsOf(o) {
     var p = {}, src = (o && o.prefs && typeof o.prefs === 'object') ? o.prefs : {}, k;
@@ -191,7 +193,8 @@
   function read() {
     var o = {};
     try { o = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
-    return { favs: Array.isArray(o.favs) ? o.favs : [], recent: Array.isArray(o.recent) ? o.recent : [], inputs: o.inputs && typeof o.inputs === 'object' ? o.inputs : {}, prefs: prefsOf(o), t: +o.t || 0 };
+    return { favs: Array.isArray(o.favs) ? o.favs : [], recent: Array.isArray(o.recent) ? o.recent : [], inputs: o.inputs && typeof o.inputs === 'object' ? o.inputs : {}, prefs: prefsOf(o), t: +o.t || 0,
+      my: o.my && typeof o.my === 'object' ? o.my : {} }; // personal: My space layout (assets/personal-dash.js), synced like pins
   }
   function write(o, quiet) {
     if (!quiet) o.t = Date.now();
@@ -207,7 +210,8 @@
       if (i === -1) o.favs.unshift(s); else o.favs.splice(i, 1);
       write(o); paint();
       return i === -1;
-    }
+    },
+    save: function (o) { write(o); paint(); } // personal: My space saves pin order and its layout (synced)
   };
   window.Prefs = {
     get: function () { return read().prefs; },
@@ -370,8 +374,8 @@
       if (words.length >= 3) { var core = words.filter(function (w) { return !/^(make|makes|making|made|create|change|turn)$/.test(w); }); if (core.length >= 2) words = core; }
       loadAliases(q, false);
       if (!index) build();
-      function find(loose) { return index.map(function (e) { return [rank(e, words, q, loose), e.t]; }).filter(function (x) { return x[0] > 0; })
-        .sort(function (a, b) { return b[0] - a[0]; }).slice(0, 8).map(function (x) { return x[1]; }); }
+      function find(loose) { var r = index.map(function (e) { return [rank(e, words, q, loose), e.t]; }).filter(function (x) { return x[0] > 0; })
+        .sort(function (a, b) { return b[0] - a[0]; }); input.gtnScores = r.slice(0, 3).map(function (x) { return x[0]; }); return r.slice(0, 8).map(function (x) { return x[1]; }); } // personal: voice search reads the scores
       if (!q) list = input.dataset.empty === 'all' ? (window.TOOLS || []).slice(0, 8) : [];
       else { list = find(false); if (!list.length) { loadAliases(q, true); list = find(true).slice(0, 5); close = list.length > 0; } }
       box.innerHTML = ''; links = []; sel = 0;
@@ -618,7 +622,7 @@
         f.text().then(function (t) {
           var o = JSON.parse(t);
           if (!o || !Array.isArray(o.favs) || !Array.isArray(o.recent)) throw new Error();
-          write({ favs: o.favs.filter(tool), recent: o.recent.filter(tool), inputs: o.inputs && typeof o.inputs === 'object' ? o.inputs : {}, prefs: prefsOf(o) });
+          write({ favs: o.favs.filter(tool), recent: o.recent.filter(tool), inputs: o.inputs && typeof o.inputs === 'object' ? o.inputs : {}, prefs: prefsOf(o), my: o.my && typeof o.my === 'object' ? o.my : {} });
           applyPrefs(); paint(); refreshSettings(); newTab(); toast('Your data was imported.');
         }).catch(function () { toast('That file is not a GetToolNest data file.'); });
       });
