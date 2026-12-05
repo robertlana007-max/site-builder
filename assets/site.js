@@ -30,6 +30,15 @@
   }
   var REL = root.getAttribute('data-rel') || '';
   var SLUG = root.getAttribute('data-slug') || '';
+  // toolsync: on a tool page of a visitor signed in on this device, note the tools' saved data as it was before the tool's own
+  // start-up code ran, and when the visitor first does something, so assets/toolsync.js can tell start-up saves from real changes.
+  if (SLUG) try {
+    if (localStorage.getItem('gtnSignedIn')) {
+      var tsPre = window.gtnSyncPre = { v: {}, act: 0 }, tsK;
+      for (var tsI = 0; tsI < localStorage.length; tsI++) { tsK = localStorage.key(tsI); if (/^gtn[-A-Z]/.test(tsK) && !/^gtnS(ync|ignedIn)/.test(tsK)) tsPre.v[tsK] = localStorage.getItem(tsK); }
+      ['pointerdown', 'keydown', 'input', 'drop', 'paste'].forEach(function (e) { addEventListener(e, function () { if (!tsPre.act) tsPre.act = Date.now(); }, true); });
+    }
+  } catch (e) {}
   var calmOS = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, calm = calmOS;
   var darkOS = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 
@@ -42,7 +51,8 @@
     toolbar: true, guides: true, related: true, units: 'metric', imgfmt: 'auto', quality: 'auto', pdfres: 'auto',
     numfmt: 'en-US', decimals: 'auto', shortcuts: true, lite: false,
     badges: true, // personal: badges = achievements and streaks (assets/personal.js)
-    festive: true }; // festivals: festival and season looks (assets/festivals.js)
+    festive: true, // festivals: festival and season looks (assets/festivals.js)
+    lang: '', gtpages: true }; // i18n: site language (synced) and "Also translate the tool pages with Google Translate
   var P = PREF;
   // attribute on <html> for every on/off or choice setting that only changes the look
   var LOOK = { font: 'font', lineh: 'lineh', width: 'width', cards: 'cards', icons: 'icons', bgstyle: 'bg' };
@@ -95,7 +105,8 @@
 
   // ---------- language: the page is translated in place by Google Translate, loaded only when asked for ----------
   var LANG = 'en';
-  try { LANG = localStorage.getItem('lang') || 'en'; } catch (e) {}
+  try { LANG = prefsOf(rawState()).lang || localStorage.getItem('lang') || 'en'; } catch (e) {} // i18n: the synced choice first
+  window.GTNLang = LANG; // i18n: read by assets/i18n.js
   function langCookie(code) {
     var host = location.hostname.replace(/^www\./, ''), tail = code ? '' : ';expires=Thu, 01 Jan 1970 00:00:00 GMT';
     var v = 'googtrans=' + (code ? '/en/' + code : '') + tail + ';path=/';
@@ -104,6 +115,7 @@
   }
   window.setLang = function (code) {
     try { localStorage.setItem('lang', code); } catch (e) {}
+    try { if (window.Prefs) Prefs.set('lang', code); } catch (e) {} // i18n: remembered and synced like other settings
     langCookie(code === 'en' ? '' : code);
     location.reload();
   };
@@ -292,6 +304,7 @@
     function isStop(w) { return STOP[w] || (window.TOOL_STOP && window.TOOL_STOP[w]); }
     function synOf(w) { var x = (window.TOOL_SYNONYMS && window.TOOL_SYNONYMS[w]) || []; return (SYN[w] || []).concat(x); }
     var index = null, aliasState = 0;
+    document.addEventListener('gtn:i18n', function () { index = null; }); // i18n: tool names were translated
     // Alias files (other names, typos, task phrases, other languages) load only when someone searches:
     // English core first, then the visitor's browser languages, the language of the script they type in,
     // and, if nothing matches, the remaining Latin-alphabet languages.
@@ -556,6 +569,7 @@
       if (u && document.activeElement !== $('setName')) $('setName').value = u.displayName || '';
       var o = read(); $('setCounts').textContent = o.favs.length + ' pinned · ' + o.recent.length + ' recent · ' + Object.keys(o.inputs).length + ' tools with saved entries';
       if ($('setLang')) $('setLang').value = LANG;
+      if (window.GTNToolSync) GTNToolSync.settings(); else if (u && window.GTNAuth.toolsync) GTNAuth.toolsync(); // toolsync: "Save tool data to my account"
     };
     var newTab = function () {
       var on = read().prefs.newtab;
@@ -784,7 +798,7 @@
       document.addEventListener('click', function (e) { if (!langMenu.hidden && !e.target.closest('#langMenu')) langMenu.hidden = true; });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape') langMenu.hidden = true; });
     }
-    if (LANG !== 'en') {
+    if (LANG !== 'en' && !(window.GTNi18n && GTNi18n.noGoogle())) { // i18n: not needed where our own translation covers the page
       // Values the tools compute, and text that keeps changing, must not be rewritten by the translator.
       document.querySelectorAll('.out,.stat b,.stat-big b,.kv code,.big,.diff,.files,.thumbs,.sched tbody,.scene,.typed-line a,.marquee,textarea,input,code,kbd,.logo,#langMenu').forEach(function (el) { el.setAttribute('translate', 'no'); el.classList.add('notranslate'); });
       var gs = document.createElement('script');

@@ -28,18 +28,24 @@ Pinned tools, recently used tools and what was entered into a tool's short field
 
 The language menu translates the page in place with Google Translate. Its script is only loaded after a visitor picks a language other than English.
 
-Accounts are off until `firebase` in `config.json` holds a Firebase web config (`apiKey`, `authDomain`, `projectId`, `appId`). Until then the Sign in menu and forms are shown but say accounts are not ready. When set, visitors can sign in or create an account with Google or with email and password (enable both providers under Authentication > Sign-in method), and the same saved state is synced to one Firestore document per user (`users/{uid}`). In Firebase: enable the Google provider under Authentication, add the site domain to the authorised domains, create a Firestore database, and use these rules:
+Accounts are off until `firebase` in `config.json` holds a Firebase web config (`apiKey`, `authDomain`, `projectId`, `appId`). Until then the Sign in menu and forms are shown but say accounts are not ready. When set, visitors can sign in or create an account with Google or with email and password (enable both providers under Authentication > Sign-in method), and the same saved state is synced to one Firestore document per user (`users/{uid}`). In Firebase: enable the Google provider under Authentication, add the site domain to the authorised domains, create a Firestore database, and use these rules (Firestore > Rules, then Publish):
 
 ```
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // each signed-in user can read and write only their own document and everything under it (users/{uid}/tools/...)
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+      match /{document=**} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
     }
   }
 }
 ```
+
+Tool data (`assets/toolsync.js`): while a visitor is signed in, the data tools keep in the browser (Cash book, Habit tracker, Grocery list, Notepad, Whiteboard and about 110 more; the list is at the top of the file) is also saved to `users/{uid}/tools/{key}`: gzip-compressed bytes, split over `{key}`, `{key}~1`, `{key}~2` ... so no document passes Firestore's 1 MB limit, all written in one transaction. `users/{uid}/tools/_settings` holds the "Save tool data to my account" switch. A tool page shows a small "Saved to your account" chip. When this device and the account both changed, the visitor chooses which copy to keep and both copies are kept as a backup on the device. Deleting the account, or "Delete my tool data from my account" in Settings, deletes all of these documents. Signed-out visitors never load the file. The nested `match /{document=**}` rule above is needed for it; with the older rules the chip says the account could not save, and nothing else breaks.
 
 ## Live Charts
 
