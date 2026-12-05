@@ -7,6 +7,7 @@
   if (!cfg || !window.Store) return;
   var SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
   var auth = null, doc = null, user = null, timer, ready, usersDb = null;
+  var ME = document.currentScript; // toolsync: where assets/toolsync.js is, and its version (data-ts, set by build.js)
 
   function load(name) {
     return new Promise(function (ok, fail) {
@@ -71,6 +72,7 @@
     auth.onAuthStateChanged(function (u) {
       user = u; doc = null; clearTimeout(timer); seen(!!u);
       if (window.GTNAuth.onChange) window.GTNAuth.onChange(u);
+      toolsync(u, false); // toolsync
       if (!u) return;
       var ref = db.collection('users').doc(u.uid);
       ref.get().then(function (snap) {
@@ -83,6 +85,42 @@
     });
     document.addEventListener('gtn:change', push);
   }); }
+  // ---------- toolsync: the data people keep inside tools (cash book, habits, notes ...) is saved to users/{uid}/tools by
+  // assets/toolsync.js. It is fetched only for a signed-in visitor: on tool pages (in Lite mode once the page is idle), and when Settings opens.
+  var tsLoading = false;
+  function toolsync(u, forSettings) {
+    if (window.GTNToolSync) { GTNToolSync.user(u); return; }
+    if (!u || tsLoading || !ME || !ME.src) return;
+    if (!forSettings && !document.documentElement.getAttribute('data-slug')) return;
+    var go = function () {
+      if (tsLoading || window.GTNToolSync) return; tsLoading = true;
+      var s = document.createElement('script'); s.async = true;
+      s.src = ME.src.replace(/cloud\.js(\?.*)?$/, 'toolsync.js') + '?v=' + encodeURIComponent(ME.getAttribute('data-ts') || '1');
+      s.onerror = function () { tsLoading = false; };
+      document.head.appendChild(s);
+    };
+    if (!forSettings && document.documentElement.hasAttribute('data-lite')) { // Lite mode: after the page has loaded and gone quiet
+      var idle = function () { (window.requestIdleCallback || setTimeout)(go, { timeout: 4000 }); };
+      if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle);
+    } else go();
+  }
+  // Delete every tool-data document of this user. keepOff leaves a note that switches tool saving off on the other devices too.
+  function wipeTools(uid, keepOff) {
+    var col = usersDb.collection('users').doc(uid).collection('tools');
+    return col.get().then(function (snap) {
+      var refs = []; snap.forEach(function (d) { refs.push(d.ref); });
+      var jobs = [];
+      for (var i = 0; i < refs.length; i += 400) {
+        var b = usersDb.batch(); refs.slice(i, i + 400).forEach(function (r) { b.delete(r); }); jobs.push(b.commit());
+      }
+      return Promise.all(jobs);
+    }).then(function () { if (keepOff) return col.doc('_settings').set({ off: true, at: Date.now() }); });
+  }
+  function flushTools() { // save what a tool changed in the last seconds before signing out
+    if (!window.GTNToolSync) return Promise.resolve();
+    return Promise.race([GTNToolSync.flush().catch(function () {}), new Promise(function (ok) { setTimeout(ok, 4000); })]);
+  }
+
   var known = false; try { known = !!localStorage.getItem(SEEN); } catch (e) {}
   if (!document.documentElement.hasAttribute('data-lite') || known) boot();
 
@@ -106,15 +144,20 @@
       });
     },
     reset: function (email) { return run(function () { return auth.sendPasswordResetEmail(email); }); },
-    signOut: function () { return run(function () { return auth.signOut(); }); },
+    signOut: function () { return run(function () { return flushTools().then(function () { return auth.signOut(); }); }); },
     updateName: function (name) {
       return run(function () { var u = auth.currentUser; return u.updateProfile({ displayName: name }).then(function () { if (window.GTNAuth.onChange) window.GTNAuth.onChange(u); }); });
     },
     deleteAccount: function () {
       return run(function () {
         var u = auth.currentUser; doc = null;
-        return usersDb.collection('users').doc(u.uid).delete().catch(function () {}).then(function () { return u.delete(); });
+        if (window.GTNToolSync) GTNToolSync.stop(); // toolsync
+        return wipeTools(u.uid, false).catch(function () {}).then(function () { return usersDb.collection('users').doc(u.uid).delete().catch(function () {}); }).then(function () { return u.delete(); });
       });
-    }
+    },
+    // toolsync: used by assets/toolsync.js and the Settings dialog
+    db: function () { return usersDb; },
+    toolsync: function () { toolsync(user, true); },
+    deleteToolData: function () { return run(function () { return wipeTools(auth.currentUser.uid, true); }); }
   };
 })();
