@@ -186,7 +186,6 @@ module.exports = {
 "hashtag-generator":["مولد الهاشتاج","هاشتاقات انستقرام"],
 "social-media-character-counter":["عداد أحرف تويتر","عدد الحروف للتغريدة"],
 "whatsapp-link-generator":["رابط واتساب","إنشاء رابط واتساب مباشر"],
-"youtube-thumbnail-downloader":["تحميل صورة مصغرة يوتيوب","تحميل الصورة المصغرة يوتيوب"],
 "youtube-timestamp-generator":["فصول يوتيوب","عمل طوابع زمنية للفيديو"],
 "username-generator":["مولد أسماء المستخدمين","مولد أسماء مستخدمين","أسماء للألعاب"],
 "emoji-picker":["ايموجي","نسخ الايموجي"],

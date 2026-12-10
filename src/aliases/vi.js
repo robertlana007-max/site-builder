@@ -109,7 +109,6 @@ module.exports = {
 "periodic-table":["bảng tuần hoàn","bang tuan hoan"],
 "hashtag-generator":["tạo hashtag"],
 "whatsapp-link-generator":["tạo link whatsapp"],
-"youtube-thumbnail-downloader":["tải thumbnail youtube"],
 "youtube-timestamp-generator":["tạo chương youtube"],
 "username-generator":["tên game hay","tạo tên người dùng"],
 "emoji-picker":["biểu tượng cảm xúc"],

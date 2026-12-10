@@ -182,7 +182,6 @@ module.exports = {
 "hashtag-generator":["हैशटैग जनरेटर","instagram ke liye hashtag"],
 "social-media-character-counter":["कैरेक्टर काउंटर","अक्षर गिनें सोशल मीडिया","tweet ki length"],
 "whatsapp-link-generator":["व्हाट्सएप लिंक","whatsapp link kaise banaye"],
-"youtube-thumbnail-downloader":["यूट्यूब थंबनेल डाउनलोड","youtube thumbnail download kare"],
 "youtube-timestamp-generator":["यूट्यूब चैप्टर","video me timestamp dale"],
 "username-generator":["यूज़रनेम जनरेटर","gaming name"],
 "emoji-picker":["इमोजी","इमोजी कॉपी करें","emoji copy paste"],

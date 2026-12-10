@@ -180,7 +180,6 @@ module.exports = {
 "hashtag-generator":["hashtag instagram","pembuat hashtag"],
 "social-media-character-counter":["hitung karakter twitter"],
 "whatsapp-link-generator":["buat link whatsapp","link wa"],
-"youtube-thumbnail-downloader":["download thumbnail youtube"],
 "youtube-timestamp-generator":["buat chapter youtube","timestamp video"],
 "username-generator":["pembuat username","nama game keren"],
 "emoji-picker":["salin emoji","emoji copy paste"],

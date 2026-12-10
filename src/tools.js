@@ -1748,22 +1748,6 @@ module.exports = [
       icon: '<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M10 14a5 5 0 0 0 4-4"/>'
   },
   {
-      slug: 'youtube-thumbnail-downloader', cat: 'Social media tools', name: 'YouTube Thumbnail Downloader',
-      title: 'YouTube Thumbnail Downloader - HD, Shorts & All Sizes',
-      desc: 'Paste any YouTube or Shorts link to see and save the video thumbnail in every size, from 1280×720 HD down to 120×90. Free, no sign-up.',
-      card: 'Save a video thumbnail in every size.',
-      intro: 'Paste a YouTube link or video ID to see its thumbnail in every available size, from full HD to small. Open or download the one you need. Respect the creator\'s copyright when you use it.',
-      steps: ['Copy the video link from YouTube.', 'Paste it into the box.', 'Click Download or Open full size on the size you want.'],
-      faq: [
-        ['Which links work?', 'Normal watch links, youtu.be short links, Shorts, embed, live and YouTube Music links, links with extra parts like &t= or &list=, and the plain 11-character video ID.'],
-        ['Why is the HD (1280×720) size missing?', 'Some videos, often older or low-resolution ones, have no maximum-resolution thumbnail. The tool hides sizes that do not exist; use the next largest.'],
-        ['Why did the download open a message instead?', 'Some browsers block direct downloads from another site. Open the image, then right-click or long-press and choose Save image.'],
-        ['Can I use someone else\'s thumbnail?', 'Thumbnails are the creator\'s work and usually protected by copyright. Use them for reference or commentary, or ask permission, and credit the channel.'],
-        ['Is this affiliated with YouTube?', 'No. It shows images from YouTube\'s public image server and is not made by YouTube or Google.']
-      ],
-      icon: '<rect x="2" y="4" width="20" height="14" rx="3"/><path d="M10 8.5v5l4-2.5z"/><path d="M12 18v3M9 20l3 1.5 3-1.5"/>'
-  },
-  {
       slug: 'youtube-timestamp-generator', cat: 'Social media tools', name: 'YouTube Chapters Generator',
       title: 'YouTube Chapters Generator - Timestamps for Description',
       desc: 'Build YouTube chapter timestamps that follow the rules: start at 0:00, 3+ chapters, 10 seconds each, in order. Copy for your description.',

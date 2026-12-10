@@ -183,7 +183,6 @@ module.exports = {
 "hashtag-generator":["hashtags para instagram","gerador de hashtags","générateur de hashtags","hashtags instagram","hashtag generator deutsch","hashtag instagram indonesia"],
 "social-media-character-counter":["caracteres twitter","contador de caracteres twitter","contador de caracteres instagram"],
 "whatsapp-link-generator":["link de whatsapp","gerador de link whatsapp","link para whatsapp"],
-"youtube-thumbnail-downloader":["download thumbnail youtube","baixar thumbnail do youtube","baixar capa do vídeo"],
 "youtube-timestamp-generator":["capítulos youtube","marcas de tiempo youtube","capítulos do youtube","chapter youtube"],
 "username-generator":["gerador de nomes de usuário","nick para jogos"],
 "emoji-picker":["emojis para copiar","copiar emojis","emojis para copiar e colar","emoji salin"],

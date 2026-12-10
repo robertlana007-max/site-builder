@@ -179,7 +179,6 @@ module.exports = {
 "hashtag-generator":["ہیش ٹیگ جنریٹر","instagram hashtags urdu"],
 "social-media-character-counter":["حروف گنیں سوشل میڈیا","tweet ki lambai"],
 "whatsapp-link-generator":["whatsapp link kaise banaye","واٹس ایپ لنک"],
-"youtube-thumbnail-downloader":["تھمب نیل ڈاؤنلوڈ","یوٹیوب تھمب نیل ڈاؤنلوڈ"],
 "youtube-timestamp-generator":["ٹائم اسٹیمپ","یوٹیوب چیپٹرز","video timestamps"],
 "username-generator":["gaming name","یوزر نیم"],
 "emoji-picker":["ایموجی","ایموجی کاپی کریں"],
