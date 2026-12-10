@@ -364,13 +364,13 @@ write('index.html', layout({
   body: `<section class="hero hero2"><div class="hero-copy">
   <p class="hello"><span class="wave" aria-hidden="true">👋</span> Welcome, dear friends!</p>
   <h1>Use any tool you need, <span class="hl">completely free</span></h1>
-  <p class="sub">Scroll down and pick whatever you need. All ${tools.length} tools for PDFs, pictures, money, text and code are free for everyone: zero ads, unlimited use, no sign-up and nothing to install.</p>
+  <p class="sub">Scroll down and pick whatever you need. All ${tools.length} tools for PDFs, pictures, money, text and code are free for everyone: unlimited use, no sign-up and nothing to install.</p>
   <p class="find-tip"><span aria-hidden="true">🔎</span> We have a lot of tools, so the one you need might take a little while to find. The quickest way is to search for it: type its name, or simply describe what you want to do in your own words and your own language, like “make my photo smaller” or “join two PDF files”. Don’t worry about spelling mistakes, we will still find it for you.</p>
   <div class="finder">${icon('search')}<input type="search" id="toolSearch" placeholder="Search in any language, e.g. “merge pdf” or “unir pdf”" aria-label="Search tools" autocomplete="off"><div class="f-list" id="heroResults" hidden></div></div>
   <p class="fr-home"><button class="btn fr-open" type="button" data-fr-open><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13l3-3 3 3"/></svg>Open a file</button><span>or drop any file on this page, and we show you what you can do with it</span></p>${'' /* filerouter */}
   <p class="popular">Popular: ${popular.map(t => `<a href="${t.slug}/">${esc(t.name)}</a>`).join('')}</p>
   <a class="charts-news" href="charts/"><span class="cn-ic" aria-hidden="true">📈</span><span class="cn-txt"><b>New: free live trading charts</b><span>Follow crypto, gold and forex prices live on professional candlestick charts. Tools that other charting websites charge for are completely free here, including drawing tools, indicators, take profit and stop loss, paper trading, price alerts and bar replay. Draw on your charts and mark them up however you like. You can start right away, no sign-up needed. <b class="cn-keep">Please sign up, it is free.</b> With an account, your charts, drawings, indicators, alerts and settings are saved and appear on every phone or computer where you sign in. Without one, they stay only in this browser and can be lost. We add new features all the time.${cfg.contactEmail ? ' Missing something you need? Email us at ' + esc(cfg.contactEmail) + ' and we will add it.' : ''}</span></span><em>Open Live Charts →</em></a>
-  <ul class="trust"><li>${icon('check')}100% free</li><li>${icon('check')}Zero ads</li><li>${icon('check')}Unlimited use</li><li>${icon('check')}Files stay on your device</li><li>${icon('check')}Works on your phone</li></ul>
+  <ul class="trust"><li>${icon('check')}100% free</li><li>${icon('check')}Unlimited use</li><li>${icon('check')}Files stay on your device</li><li>${icon('check')}Works on your phone</li></ul>
   ${cfg.contactEmail ? `<div class="ask"><span class="ask-ic" aria-hidden="true">💌</span><p>Want something new added to a tool, or need a brand-new tool on the website? Just email us and we will make it for you.</p><a class="btn" href="mailto:${esc(cfg.contactEmail)}?subject=${encodeURIComponent('Idea for ' + cfg.siteName)}">Email us</a></div>` : ''}
   <a class="scrollcue" href="#tools">Scroll down to see all tools <span aria-hidden="true">↓</span></a>
 </div><div class="bento" aria-label="Popular tools">${bento}</div></section>
@@ -656,7 +656,7 @@ for (const t of tools) {
   <p class="crumbs"><a href="../">Home</a> › <span>${esc(t.cat)}</span></p>
   <div class="title-row">${tile(t)}<h1 class="page-title">${esc(t.name)}</h1></div>
   <p class="lead">${esc(t.intro)}</p>
-  ${cfg.contactEmail ? `<div class="family"><span class="fam-ic" aria-hidden="true">❤️</span><div class="fam-txt"><span>Zero ads, unlimited use, free forever. Want something new added to ${esc(t.name)}, or need a new tool? Email us and we will make it for you.</span></div><a class="fam-btn" href="mailto:${esc(cfg.contactEmail)}?subject=${encodeURIComponent('Idea for ' + t.name)}">✉ Email us</a></div>` : ''}
+  ${cfg.contactEmail ? `<div class="family"><span class="fam-ic" aria-hidden="true">❤️</span><div class="fam-txt"><span>Unlimited use. Want something new added to ${esc(t.name)}, or need a new tool? Email us and we will make it for you.</span></div><a class="fam-btn" href="mailto:${esc(cfg.contactEmail)}?subject=${encodeURIComponent('Idea for ' + t.name)}">✉ Email us</a></div>` : ''}
   <div class="head-actions"><button id="pinBtn" aria-pressed="false">${icon('star')}<span>Pin this tool</span></button><button id="shareBtn">${icon('share')}<span>Share</span></button><button id="clearBtn" hidden>${icon('undo')}<span>Clear my saved entries</span></button></div>
 </div>
 <div class="cols${t.wide ? ' wide' : ''}" style="--c:${th.color}">
@@ -664,7 +664,7 @@ for (const t of tools) {
 <section class="card">
 <!--i18n:off-->${body}<!--i18n:on-->
 </section>
-<p class="safe">${icon('shield')}Runs on your device. Nothing is uploaded. Zero ads, unlimited use.</p>
+<p class="safe">${icon('shield')}Runs on your device. Nothing is uploaded.</p>
 ${ad(cfg.adSlotTop)}
 ${guideHtml(t, g)}
 ${ad(cfg.adSlotBottom)}
@@ -683,9 +683,21 @@ ${ad(cfg.adSlotBottom)}
 const contact = cfg.contactEmail
   ? `<p>Email us at <a href="mailto:${esc(cfg.contactEmail)}">${esc(cfg.contactEmail)}</a>. We usually reply within a few days.</p>`
   : `<p>Found a bug or want a new tool? Please <a href="https://github.com/robertlana007-max/site-builder/issues" rel="noopener">open an issue on GitHub</a> and describe what you need.</p>`;
+const contactPage = contact + `
+<h2>What you can write to us about</h2>
+<ul>
+<li><b>A tool gives a wrong result or does not work.</b> Tell us the tool's name, what you entered, what you expected and what you got. Mention your browser and device (for example "Chrome on Android"). A screenshot helps.</li>
+<li><b>An idea for a new tool, or a feature for an existing one.</b> Describe the job you are trying to do. Many of our tools were added because a visitor asked.</li>
+<li><b>Your account.</b> Questions about signing in, the data saved to your account, or deleting your account.</li>
+<li><b>Privacy or legal questions.</b> See our <a href="../privacy/">Privacy Policy</a> and <a href="../terms/">Terms of Use</a> first; if your question is not answered there, email us.</li>
+<li><b>Partnerships and advertising enquiries.</b></li>
+</ul>
+<h2>Before you write</h2>
+<p>Every tool page has a short guide and answers to common questions below the tool. Many problems are solved by reloading the page or updating the browser. Please do not send us files you consider private: our tools never need them, because all the work is done on your own device.</p>
+<p>We read every message and usually reply within a few days. We write in English, and you are welcome to write to us in your own language.</p>`;
 const adsPolicy = cfg.adsenseClient
   ? `<h2>Advertising</h2>
-<p>We show ads from Google AdSense to keep the tools free. Google and its partners use cookies to serve ads based on your visits to this and other websites. You can opt out of personalised advertising in <a href="https://adssettings.google.com" rel="noopener">Google Ads Settings</a>, and you can read how Google uses data at <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">policies.google.com/technologies/partner-sites</a>.</p>`
+<p>We show ads from Google AdSense to keep the tools free. Google and its partners use cookies to serve ads based on your visits to this and other websites. You can opt out of personalised advertising in <a href="https://adssettings.google.com" rel="noopener">Google Ads Settings</a>, and you can read how Google uses data at <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">policies.google.com/technologies/partner-sites</a>. Third-party vendors, including Google, use cookies to serve ads based on your prior visits. Visitors in the European Economic Area, the UK and Switzerland are asked for consent before personalised ads are shown, and can change their choice at any time.</p>`
   : `<h2>Advertising</h2>
 <p>This site does not currently show ads. If that changes, this page will be updated first to explain which advertising partners are used and what data they collect.</p>`;
 const analytics = cfg.googleAnalyticsId
@@ -699,11 +711,29 @@ const pages = [
 <p>${esc(cfg.siteName)} is a small collection of free online tools for everyday jobs: merging PDFs, shrinking a photo, making a QR code or working out a loan payment.</p>
 <h2>How it works</h2>
 <p>Every tool is plain JavaScript that runs in your browser. When you compress an image or format JSON, the work is done by your own device. We have no server that receives your files.</p>
-<h2>Why it is free</h2>
-<p>The tools cost almost nothing to run because your browser does the work. Advertising, where shown, covers the remaining costs.</p>
+<h2>What you will find here</h2>
+<p>There are ${tools.length} tools, grouped so the right one is easy to find:</p>
+<ul>
+<li><b>PDF tools:</b> merge, split, compress, convert, sign, edit text, add page numbers, OCR and more.</li>
+<li><b>Image tools:</b> compress, resize, crop, convert formats, remove backgrounds, add text, blur and more.</li>
+<li><b>Finance and everyday calculators:</b> loans, mortgages, savings, salary, percentages, units, dates and ages.</li>
+<li><b>Text and writing:</b> word counter, case converter, resume and cover letter makers, and more.</li>
+<li><b>Developer tools:</b> JSON, Base64, regular expressions, colour pickers, hashes and more.</li>
+<li><b>Study, work and home:</b> timers, planners, trackers, whiteboards, charts and diagrams.</li>
+</ul>
+<p>Every tool page also has a written guide: what the tool does, step-by-step instructions, worked examples and answers to common questions.</p>
+<h2>Our principles</h2>
+<ul>
+<li><b>Private by design.</b> Files and text are processed on your device and are not uploaded.</li>
+<li><b>No sign-up needed.</b> Every tool works without an account. An optional free account only syncs your settings and saved data between devices.</li>
+<li><b>Works everywhere.</b> On phones, tablets and computers, in many languages, and many tools also work offline.</li>
+<li><b>Honest results.</b> We test the tools and fix mistakes quickly when visitors report them.</li>
+</ul>
+<h2>How the site is paid for</h2>
+<p>The tools cost little to run because your browser does the work. The remaining costs are covered by advertising${cfg.adsenseClient ? '' : ' (once enabled)'} and by visitors who choose to <a href="../donate/">support us</a>.</p>
 <h2>Feedback</h2>
 ${contact}` },
-  { slug: 'contact', title: 'Contact', desc: `Get in touch with ${cfg.siteName} about a bug, a suggestion or a new tool.`, html: contact },
+  { slug: 'contact', title: 'Contact', desc: `Get in touch with ${cfg.siteName} about a bug, a suggestion or a new tool.`, html: contactPage },
   { slug: 'privacy', title: 'Privacy Policy', desc: `How ${cfg.siteName} handles your data. Short version: your files and text stay on your device.`, html: `
 <p>Last updated: ${TODAY}</p>
 <h2>Data you enter into tools</h2>
@@ -733,10 +763,24 @@ ${contact}` },
 <p>The tools are provided "as is", without warranties of any kind. We work to keep results correct, but we cannot guarantee they are free of errors.</p>
 <h2>Not professional advice</h2>
 <p>The finance, BMI and calorie calculators give general estimates only. They are not financial or medical advice. Check important decisions with a qualified professional.</p>
+<h2>Live charts and market data</h2>
+<p>Prices on Live Charts come from third-party market data providers and can be delayed or wrong. Paper trading is a simulation with no real money. Nothing on this site is investment advice or a recommendation to buy or sell anything.</p>
 <h2>Your content</h2>
-<p>You keep all rights to anything you create with the tools, including compressed images and QR codes.</p>
+<p>You keep all rights to anything you create with the tools, including compressed images and QR codes. You are responsible for having the right to use any file you open in a tool.</p>
+<h2>Accounts</h2>
+<p>An account is optional. If you create one, keep your sign-in details safe. You can delete your account and the data saved in it at any time from Settings.</p>
+<h2>Third-party services</h2>
+<p>Some features use services run by others, such as Google sign-in, Google Translate and market data feeds. Their own terms and privacy policies apply to those services. Links to other websites are provided for convenience; we are not responsible for their content.</p>
+<h2>Advertising</h2>
+<p>The site may show ads from third parties such as Google. Ads are labelled, and we are not responsible for the products advertised. See the <a href="../privacy/">Privacy Policy</a> for how ad cookies work.</p>
+<h2>Our content</h2>
+<p>The site design, text and guides belong to ${esc(cfg.siteName)}. Please do not copy whole pages to other websites. Open-source libraries used by the tools keep their own licences.</p>
+<h2>Limitation of liability</h2>
+<p>To the extent the law allows, ${esc(cfg.siteName)} is not liable for any loss arising from use of the site or the tools, including lost data. Keep a copy of important files before you change them.</p>
 <h2>Changes</h2>
-<p>We may update the tools and these terms from time to time. Continued use of the site means you accept the current terms.</p>` },
+<p>We may update the tools and these terms from time to time. Continued use of the site means you accept the current terms.</p>
+<h2>Contact</h2>
+${contact}` },
   { slug: 'app', title: 'Get the app', desc: `Install the free ${cfg.siteName} app on Android, iPhone, iPad or your computer. ${tools.length} tools that work offline.`, html: `
 <div class="apphero">
   <img src="../assets/icon-512.png" alt="${esc(cfg.siteName)} app icon" width="96" height="96">
@@ -963,7 +1007,7 @@ write('404.html', layout({
     <div class="ty-card">
       <h2>🎯 Our goal</h2>
       <p class="ty-big">Useful tools, <span class="hl">completely free</span>, for everyone in the world. Forever.</p>
-      <div class="ty-chips"><span>🚫 No ads</span><span>♾️ No limits</span><span>🔓 No sign-up</span><span>🔒 Files stay on your device</span></div>
+      <div class="ty-chips"><span>♾️ No limits</span><span>🔓 No sign-up</span><span>🔒 Files stay on your device</span></div>
     </div>
 
     <div class="ty-card ty-w2">
@@ -972,14 +1016,14 @@ write('404.html', layout({
         <div><span>🌐</span><b>Keeps the site online</b><small>Domain, hosting and speed, every day</small></div>
         <div><span>🛠️</span><b>New tools</b><small>Design, coding and testing</small></div>
         <div><span>🐞</span><b>Fixes</b><small>Fewer bugs, faster tools</small></div>
-        <div><span>🎓</span><b>Free for students</b><small>No limits, no ads, for everyone</small></div>
+        <div><span>🎓</span><b>Free for students</b><small>No limits, for everyone</small></div>
       </div>
     </div>
 
     <div class="ty-card">
       <h2>🤞 Our promises</h2>
       <ul class="ty-checks">
-        <li>Every tool stays <b>free</b>, with <b>zero ads</b></li>
+        <li>Every tool stays <b>free</b> to use</li>
         <li>We will <b>never sell</b> your email</li>
         <li>We <b>read every email</b> you send</li>
         <li>Your gift is used <b>honestly</b></li>
@@ -1005,7 +1049,7 @@ write('404.html', layout({
     <div class="ty-card ty-share">
       <h2>📣 One small favour</h2>
       <p>Liked our tools? Please share <b>gettoolnest.xyz</b> with your friends and groups. It takes 5 seconds and helps us a lot.</p>
-      <div class="ty-btns"><button class="btn" type="button" id="tyCopy">🔗 Copy Website Link</button><a class="btn ghost" href="https://wa.me/?text=${encodeURIComponent('Free online tools for PDFs, photos, study and more. No ads, no sign-up: ' + SITE + '/')}" target="_blank" rel="noopener">💬 WhatsApp</a><a class="btn ghost" href="./">← Back to Tools</a></div>
+      <div class="ty-btns"><button class="btn" type="button" id="tyCopy">🔗 Copy Website Link</button><a class="btn ghost" href="https://wa.me/?text=${encodeURIComponent('Free online tools for PDFs, photos, study and more. Free, no sign-up: ' + SITE + '/')}" target="_blank" rel="noopener">💬 WhatsApp</a><a class="btn ghost" href="./">← Back to Tools</a></div>
     </div>
   </div>
 
