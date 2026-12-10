@@ -472,7 +472,7 @@
     chip.firstChild.setAttribute('data-s', s);
     chip.querySelector('.ts-tx').textContent = TEXT[s];
     chip.firstChild.title = TITLE[s];
-    if (safeTxt) safeTxt.nodeValue = 'Runs on your device. Files are never uploaded; what you keep in this tool is also saved to your account. Zero ads, unlimited use.';
+    if (safeTxt) safeTxt.nodeValue = 'Runs on your device. Files are never uploaded; what you keep in this tool is also saved to your account.';
   }
 
   // ---------- start and stop ----------
