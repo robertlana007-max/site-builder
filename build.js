@@ -795,8 +795,8 @@ ${contact}` },
 </div>
 <div class="stores">
   <button class="btn big" type="button" data-install>${icon('phone')}Install now</button>
-  ${cfg.playStoreUrl ? `<a class="store" href="${esc(cfg.playStoreUrl)}" rel="noopener"><small>GET IT ON</small><b>Google Play</b></a>` : `<span class="store soon" title="Coming soon"><small>COMING SOON TO</small><b>Google Play</b></span>`}
-  ${cfg.appStoreUrl ? `<a class="store" href="${esc(cfg.appStoreUrl)}" rel="noopener"><small>DOWNLOAD ON THE</small><b>App Store</b></a>` : `<span class="store soon" title="Coming soon"><small>COMING SOON TO</small><b>App Store</b></span>`}
+  ${cfg.playStoreUrl ? `<a class="store" href="${esc(cfg.playStoreUrl)}" rel="noopener"><small>GET IT ON</small><b>Google Play</b></a>` : ''}
+  ${cfg.appStoreUrl ? `<a class="store" href="${esc(cfg.appStoreUrl)}" rel="noopener"><small>DOWNLOAD ON THE</small><b>App Store</b></a>` : ''}
 </div>
 <p class="appstate" id="appState2"></p>
 <h2>Install on Android</h2>
@@ -812,9 +812,9 @@ ${cfg.windowsSetup ? `<ol><li>Click <b>Download for Windows</b> above. This save
 <ol><li>Open ${esc(cfg.siteName)} in Chrome or Edge.</li><li>Click the install icon in the address bar, or <b>Install now</b> above.</li></ol>
 <h2>Why use the app</h2>
 <ul><li><b>Works offline.</b> Calculators, converters, text tools and the PDF tools you have used before keep working without internet. <b>Live Charts (trading) always needs an internet connection</b>, because prices come in live.</li><li><b>Always up to date.</b> New tools and fixes arrive by themselves. There is nothing to update.</li><li><b>Same settings everywhere.</b> Sign in once and your theme, pinned tools and saved work follow you between the app and the website.</li><li><b>Private.</b> Like the website, the app never uploads your files.</li><li><b>Small.</b> It takes almost no space on your phone.</li></ul>` },
-  { slug: 'donate', title: 'Support GetToolNest', desc: `${cfg.siteName} is free. If it helps you, you can support it by card or with USDT, USDC or Bitcoin.`, html: `
+  { slug: 'donate', title: 'Support GetToolNest', desc: `${cfg.siteName} is free. If it helps you, you can support it ${CARD.checkoutApi ? "by card or " : ""}with USDT, USDC or Bitcoin.`, html: `
 <p class="lead" style="margin-top:0"><b>All our services are free</b>, and they will stay free. There is nothing to buy and nothing locked.</p>
-<p><b>But if you would like to support us, you can send a gift</b> by card or with crypto, in any amount. It pays for the website and helps us build new tools. Thank you! ❤</p>
+<p><b>But if you would like to support us, you can send a gift</b> ${CARD.checkoutApi ? "by card or " : ""}with crypto, in any amount. It pays for the website and helps us build new tools. Thank you! ❤</p>
 <h2 class="pay-q">How would you like to give?</h2>
 <div class="paypick" role="tablist" aria-label="How to give">
   <button type="button" role="tab" id="tabCard" aria-controls="payCard" aria-pressed="true"><span class="pp-ic" aria-hidden="true">💳</span><span class="pp-tx"><b>Card</b><small>Visa, Mastercard, Google Pay, Apple Pay</small></span><span class="pp-ok" aria-hidden="true">✓</span></button>
@@ -871,6 +871,7 @@ ${cfg.windowsSetup ? `<ol><li>Click <b>Download for Windows</b> above. This save
   var own = document.getElementById('amtOwn'), go = document.getElementById('payGo'), msg = document.getElementById('payMsg');
   var amts = document.querySelectorAll('.amt');
   if (!go.dataset.api && go.dataset.testApi && /[?&]cardtest=1(?:&|$)/.test(location.search)) { go.dataset.api = go.dataset.testApi; document.getElementById('paySoon').hidden = true; }
+  if (!go.dataset.api) { tabs.card.hidden = true; show('crypto'); if (history.replaceState) history.replaceState(null, '', location.pathname); }
   function say(text, cls) { msg.hidden = !text; msg.textContent = text || ''; msg.className = 'msg' + (cls ? ' ' + cls : ''); }
   function amount() {
     if (own.value.trim() !== '') return Math.round(parseFloat(own.value) * 100) / 100;

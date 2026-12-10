@@ -183,7 +183,6 @@ module.exports = {
 "hashtag-generator":["hashtag generator","hashtags für instagram"],
 "social-media-character-counter":["zeichenzähler twitter","zeichen zählen social media"],
 "whatsapp-link-generator":["whatsapp link erstellen"],
-"youtube-thumbnail-downloader":["vorschaubild herunterladen"],
 "youtube-timestamp-generator":["youtube kapitel erstellen","zeitstempel youtube"],
 "username-generator":["benutzernamen generator","nickname ideen"],
 "emoji-picker":["emojis kopieren","emoji liste"],

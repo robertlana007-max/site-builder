@@ -105,7 +105,6 @@ module.exports = {
 "hashtag-generator":["hashtag generator deutsch","generatore di hashtag","hashtag instagram indonesia"],
 "social-media-character-counter":["contatore caratteri twitter"],
 "whatsapp-link-generator":["creare link whatsapp"],
-"youtube-thumbnail-downloader":["scaricare miniatura youtube","download thumbnail youtube"],
 "youtube-timestamp-generator":["capitoli youtube","chapter youtube"],
 "username-generator":["pseudo","generatore di nomi utente","nickname gioco"],
 "emoji-picker":["emoji da copiare","emoji salin"],

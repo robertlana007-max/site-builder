@@ -186,7 +186,6 @@ module.exports = {
 "hashtag-generator":["话题标签生成","ハッシュタグ生成"],
 "social-media-character-counter":["社交媒体字数统计","文字数カウント sns"],
 "whatsapp-link-generator":["whatsapp链接生成","whatsappリンク作成"],
-"youtube-thumbnail-downloader":["youtube封面下载","サムネイル ダウンロード"],
 "youtube-timestamp-generator":["youtube章节","youtube チャプター"],
 "username-generator":["用户名生成器","昵称生成","ユーザー名生成"],
 "emoji-picker":["表情符号","复制表情","絵文字 コピー"],

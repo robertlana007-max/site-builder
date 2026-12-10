@@ -97,7 +97,6 @@ module.exports = {
 "periodic-table":["পর্যায় সারণি"],
 "hashtag-generator":["হ্যাশট্যাগ জেনারেটর"],
 "whatsapp-link-generator":["হোয়াটসঅ্যাপ লিংক"],
-"youtube-thumbnail-downloader":["থাম্বনেইল ডাউনলোড"],
 "username-generator":["ইউজারনেম জেনারেটর"],
 "emoji-picker":["ইমোজি"],
 "sleep-calculator":["ঘুম ক্যালকুলেটর"],

@@ -215,7 +215,7 @@
   }
   // text and links shared from other apps
   var URL_ACTS = [['qr-code-generator', 'Make a QR code'], ['url-encoder', 'Encode or decode the link'], ['utm-builder', 'Add tracking tags (UTM)']];
-  var YT_ACTS = [['youtube-thumbnail-downloader', 'Get the video thumbnail']];
+  var YT_ACTS = [];
   var TEXT_ACTS = [['word-counter', 'Count words'], ['text-to-speech', 'Read it aloud'], ['qr-code-generator', 'Make a QR code'], ['text-to-pdf', 'Make it a PDF'], ['case-converter', 'Change case'],
     ['spell-checker', 'Check spelling'], ['find-and-replace', 'Find and replace'], ['remove-duplicate-lines', 'Remove duplicate lines'], ['sort-lines', 'Sort lines'], ['readability-checker', 'Check readability'],
     ['text-to-handwriting', 'Write it by hand'], ['fancy-text-generator', 'Fancy letters'], ['social-media-character-counter', 'Count characters for social media'], ['base64-encoder', 'Encode as Base64'],

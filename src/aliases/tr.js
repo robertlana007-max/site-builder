@@ -176,7 +176,6 @@ module.exports = {
 "hashtag-generator":["hashtag oluşturucu"],
 "social-media-character-counter":["karakter sayacı twitter"],
 "whatsapp-link-generator":["whatsapp linki oluşturma"],
-"youtube-thumbnail-downloader":["youtube kapak indir"],
 "youtube-timestamp-generator":["youtube bölümler"],
 "username-generator":["kullanıcı adı oluşturucu","oyun ismi"],
 "emoji-picker":["emoji kopyala"],

@@ -186,7 +186,6 @@ module.exports = {
 "hashtag-generator":["генератор хэштегов","хэштеги для инстаграм"],
 "social-media-character-counter":["счетчик символов для соцсетей"],
 "whatsapp-link-generator":["ссылка на whatsapp","создать ссылку ватсап"],
-"youtube-thumbnail-downloader":["скачать превью youtube","скачать обложку видео"],
 "youtube-timestamp-generator":["таймкоды youtube","главы youtube"],
 "username-generator":["генератор ников","ник для игры"],
 "emoji-picker":["эмодзи скопировать","смайлики"],
