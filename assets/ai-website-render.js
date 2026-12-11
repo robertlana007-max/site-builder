@@ -1720,20 +1720,23 @@
     if (hy1 - hy0 > 40) {
       var cols = 12, rows = 6, cw = w / cols, ch = (hy1 - hy0) / rows, busy = [];
       for (var cy = 0; cy < rows; cy++) for (var cx = 0; cx < cols; cx++) {
-        var tex = 0, off = 0, cnt = 0;
+        var tex = 0, off = 0, cnt = 0, txc = 0;
         for (var sy = 0; sy < 6; sy++) for (var sx = 0; sx < 6; sx++) {
           var px = Math.min(w - 2, Math.floor((cx + (sx + 0.5) / 6) * cw)), py = Math.min(h - 1, Math.floor(hy0 + (cy + (sy + 0.5) / 6) * ch)), c0 = at(px, py);
-          tex += df(c0, at(px + 1, py)); if (df(c0, bgC) > 60) off++; cnt++;
+          var t1 = df(c0, at(px + 1, py)); tex += t1; if (t1 > 12) txc++; if (df(c0, rowBg[py]) > 60) off++; cnt++;
         }
-        busy.push({ x: cx, y: cy, img: off / cnt > 0.8 && tex / cnt > 6 || off / cnt > 0.92 });
+        busy.push({ x: cx, y: cy, img: off / cnt > 0.7 && tex / cnt > 5 || off / cnt > 0.9, tx: txc / cnt > 0.3 });
       }
       var L = busy.filter(function (b) { return b.x < cols / 2 && b.img; }).length / (cols * rows / 2), R = busy.filter(function (b) { return b.x >= cols / 2 && b.img; }).length / (cols * rows / 2);
-      if (L > 0.72 && R > 0.72) out.hero = 'full';
+      var half = cols * rows / 2, TL = busy.filter(function (b) { return b.x < cols / 2 && b.tx; }).length / half, TR = busy.filter(function (b) { return b.x >= cols / 2 && b.tx; }).length / half;
+      if (L > 0.72 && R > 0.72 || TL > 0.5 && TR > 0.5) out.hero = 'full';
       else if (!out.phone && Math.abs(L - R) > 0.35) out.hero = 'split';
       else {
         var minX = w, maxX = 0, sum = 0, nn = 0;
         for (y = hy0; y < hy1; y += 2) for (x = 0; x < w; x += xs) if (df(at(x, y), rowBg[y]) > 48) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); sum += x; nn++; }
-        if (nn) out.hero = minX > w * 0.15 && Math.abs(sum / nn - w / 2) < w * 0.07 ? 'center' : 'left';
+        // centred text: on a desktop shot it keeps clear of the left edge; on a phone the two margins match
+        var mid = Math.abs(sum / nn - w / 2) < w * 0.07;
+        if (nn) out.hero = mid && (out.phone ? Math.abs(minX - (w - 1 - maxX)) < w * 0.05 && Math.abs(sum / nn - w / 2) < w * 0.04 : minX > w * 0.15) ? 'center' : 'left';
       }
     }
     // card rows: slices below the hero whose ink splits into 2-5 runs of similar width
@@ -1747,16 +1750,18 @@
         votes[rr.length] = (votes[rr.length] || 0) + 1;
         // corner radius of the first card, when its edge stands out from the background
         if (radii.length < 12) rr.forEach(function (r) {
-          var xm = Math.round((r.x0 + r.x1) / 2), top = -1;
-          for (var yy = Math.max(0, sy0 - 40); yy < sy0 + 40; yy++) if (df(at(xm, yy), rowBg[yy]) > 48) { top = yy; break; }
-          if (top < 0 || top + 40 >= h) return;
-          var cornerOk = df(at(Math.min(w - 1, r.x0 + 12), top + 1), rowBg[top + 1]) > 48; if (!cornerOk) return;
+          // walk up from this slice to the card's real top edge (the first row above it is page background)
+          var xm = Math.round((r.x0 + r.x1) / 2), top = -1, yy = sy0;
+          while (yy < sy0 + 40 && df(at(xm, yy), rowBg[yy]) <= 48) yy++;
+          if (yy >= sy0 + 40) return;
+          while (yy > 0 && df(at(xm, yy - 1), rowBg[yy - 1]) > 48) yy--;
+          top = yy; if (top < 1 || top + 40 >= h || top < hy1) return;
           for (var k = 0; k < 40; k++) if (df(at(r.x0 + 1, top + k), rowBg[top + k]) > 48) { radii.push(k); break; }
         });
       }
       var best = 0, bn = 0; Object.keys(votes).forEach(function (k) { if (votes[k] > bn) { bn = votes[k]; best = +k; } });
       if (bn >= 2) out.cols = Math.min(4, Math.max(2, best === 5 ? 4 : best));
-      if (radii.length >= 2) { radii.sort(function (a, b) { return a - b; }); var md = radii[radii.length >> 1]; out.radius = md <= 2 ? 'square' : md >= 30 ? 'pill' : md >= 7 ? 'round' : ''; }
+      if (radii.length >= 2) { radii.sort(function (a, b) { return a - b; }); var md = radii[radii.length >> 1]; out.radius = md <= 2 ? 'square' : md >= 22 ? 'pill' : md >= 6 ? 'round' : ''; }
     }
     return out;
   }
