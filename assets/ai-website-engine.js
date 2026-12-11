@@ -856,7 +856,7 @@
     });
     return best || 'business';
   }
-  function fmtDate(d, lang) { try { return d.toLocaleDateString(lang === 'ur' ? 'ur-PK' : lang === 'ar' ? 'ar' : lang === 'hi' ? 'hi-IN' : lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d.toDateString(); } }
+  function fmtDate(d, lang) { try { return d.toLocaleDateString(lang === 'ur' ? 'ur' : lang === 'ar' ? 'ar' : lang === 'hi' ? 'hi-IN' : lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d.toDateString(); } }
   var MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   function findDate(text) {
     var m, d = null, raw = '';
@@ -896,7 +896,9 @@
     cta: 'call to action|cta|banner',
     rsvp: 'rsvp'
   };
-  var KIND_WORD = {}; Object.keys(SECTION_WORDS).forEach(function (k) { KIND_WORD[k] = new RegExp('(?<![\\p{L}])(?:' + SECTION_WORDS[k] + ')(?![\\p{L}])', 'iu'); });
+  var KIND_WORD = {};
+  function KIND_WORD_RESET() { Object.keys(SECTION_WORDS).forEach(function (k) { KIND_WORD[k] = new RegExp('(?<![\\p{L}])(?:' + SECTION_WORDS[k] + ')(?![\\p{L}])', 'iu'); }); }
+  KIND_WORD_RESET();
   function sectionFromWord(w) { w = String(w || '').toLowerCase().trim(); for (var k in KIND_WORD) if (KIND_WORD[k].test(w)) return k; return null; }
 
   function parseItems(text, cur) {
@@ -932,6 +934,16 @@
     p = String(p).trim();
     if (/^\d/.test(p) && !/[^\d.,\s]/.test(p.replace(/\s?(?:\/|per).*/, ''))) return (cur || '$') + p;
     return p.replace(/\s+/g, ' ');
+  }
+  function localeCur(loc) {
+    try {
+      var G = typeof window !== 'undefined' && window.GTNStudioRegion;
+      if (!loc && G && G.known && G.cur) return G.cur;
+      loc = loc || (typeof navigator !== 'undefined' && (navigator.languages && navigator.languages[0] || navigator.language)) || '';
+      if (!loc) return '';
+      var reg = typeof Intl !== 'undefined' && Intl.Locale ? new Intl.Locale(loc).maximize().region : (/[-_]([A-Z]{2})\b/.exec(loc) || [])[1];
+      return reg && CC_CUR[reg] || '';
+    } catch (e) { return ''; }
   }
   function curFrom(text, cc) {
     var m = /(US\$|CA\$|A\$|R\$|MX\$|€|£|¥|₹|₦|₱|₺|৳|\bRs\.?(?=\s?\d)|\bPKR\b|\bINR\b|\bAED\b|\bSAR\b|\bQAR\b|\bKWD\b|\bRp(?=\s?\d)|\bRM(?=\s?\d)|\bKES\b|\bNGN\b|\bZAR\b|\bEGP\b|\bMAD\b|\bBDT\b|\bLKR\b|\bNPR\b|\bEUR\b|\bGBP\b|\bUSD\b|\$)/.exec(text);
@@ -1008,7 +1020,8 @@
     if (spec.country && spec.city === spec.country) spec.city = '';
 
     // currency and items
-    spec.currency = curFrom(text, spec.cc) || '$';
+    // no currency or place in the prompt: the visitor's own locale (Intl), else US dollars
+    spec.currency = curFrom(text, spec.cc) || (spec.cc ? '' : localeCur(opts.locale)) || '$';
     spec.items = parseItems(text, spec.currency);
 
     // name
@@ -1311,6 +1324,13 @@
       return { n: n, p: pr[i] === 0 ? W.m.free : money(pr[i], spec.currency), per: pr[3] && pr[i] ? W.m.perMonth : '', f: feats, hot: i === 1 };
     });
     c.hours = spec.hours ? null : (HOURS[t.id] || HOURS[t.f] || HOURS.def);
+    // lists typed in by hand in the studio's section forms replace the made-up ones
+    var F = spec.fields || {}, pairs = function (a) { return (Array.isArray(a) ? a : []).filter(function (x) { return Array.isArray(x) && String(x[0] || '').trim(); }).slice(0, 60).map(function (x) { return [String(x[0]).slice(0, 3000), String(x[1] == null ? '' : x[1]).slice(0, 3000)]; }); };
+    if (F.faq) c.faq = pairs(F.faq);
+    if (F.reviews) { var rv = pairs(F.reviews); c.reviews = rv.map(function (x) { return x[0]; }); c.reviewers = rv.map(function (x) { return x[1]; }); }
+    if (F.team) c.team = pairs(F.team);
+    if (F.stats) c.stats = pairs(F.stats);
+    if (Array.isArray(F.gallery)) c.gallery = F.gallery.map(function (x) { return String(x || '').slice(0, 200); });
     return c;
   }
 
@@ -1466,7 +1486,7 @@
       var a = esc(e[0]), b = esc(e[1]), rx = new RegExp(a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), e[2] ? 'gi' : 'g');
       for (var i = 0; i < parts.length; i += 2) parts[i] = parts[i].replace(rx, b);
       // the page title follows the visible text too
-      for (var j = 1; j < parts.length; j += 2) if (/^<title|^<meta name="description"|^<meta property="og:/.test(parts[j])) parts[j] = parts[j].replace(rx, b);
+      for (var j = 1; j < parts.length; j += 2) if (/^<title|^<meta (?:name|property)="(?:description|og:|twitter:)|^<div class="page"/.test(parts[j])) parts[j] = parts[j].replace(rx, b); // page titles (data-title) too
     });
     return parts.join('');
   }
@@ -1696,6 +1716,7 @@
     var bad = checkSafety(text); if (bad) return { spec: spec0, ok: false, refused: true, msg: bad };
     var clauses = text.split(SPLIT).map(function (s) { return s.trim(); }).filter(Boolean);
     clauses.forEach(function (cl) { var r = editOne(spec, cl); if (r === true) return; if (typeof r === 'string') done.push(r); else fail.push(cl); });
+    if (!done.length && HOOKS.fallback) { var fb = HOOKS.fallback(spec, text); if (fb) return { spec: spec, ok: true, partial: true, custom: true, msg: fb }; }
     if (!done.length) return { spec: spec0, ok: false, msg: 'I couldn\'t do “' + text + '” with the built-in engine. Try saying it another way, for example “make the buttons green”, “add a FAQ section”, “change the name to Sunrise Bakery” or “change Welcome to Hello”. For free-form changes, switch on AI mode.' };
     var msg = 'Done: ' + done.join('; ') + '.';
     if (fail.length) msg += ' I couldn\'t do “' + fail.join('”, “') + '” with the built-in engine; try other words or AI mode.';
@@ -1703,6 +1724,10 @@
   }
 
   function editOne(spec, o) {
+    for (var hi = 0; hi < HOOKS.edit.length; hi++) { var hr = HOOKS.edit[hi](spec, o); if (hr != null) return hr; }
+    return editCore(spec, o);
+  }
+  function editCore(spec, o) {
     var c = o.toLowerCase().replace(/[“”]/g, '"').replace(/[‘’]/g, '\''), m, t = TYPES[spec.type], q = o.replace(/[“”]/g, '"').replace(/[‘’]/g, '\'');
     // name
     if ((m = /(?:change|set|update|make|switch)\s+(?:the\s+)?(?:business\s+|site\s+|shop\s+|store\s+|company\s+|brand\s+|website\s+|restaurant\s+|my\s+)?name\s+(?:to|as|into|=|:)\s*(.+)$/i.exec(q)) || (m = /^rename\s+(?:it\s+|the\s+(?:site|business|website|shop)\s+)?(?:to\s+|as\s+)?(.+)$/i.exec(q)) || (m = /^(?:call it|name it|the name (?:should be|is))\s+(.+)$/i.exec(q)) || (m = /naam\s+(?:badal\s*(?:kar)?\s*(?:ke|kay|k)?\s+)?(.+?)\s+(?:rakh|kar)\s*(?:do|dein|dain|den)?$/i.exec(q))) {
@@ -2021,7 +2046,7 @@
     var fams = (css.match(/font-family\s*:\s*([^;}]+)/gi) || []).join(' ').toLowerCase();
     if (/playfair|garamond|georgia|times|merriweather|lora|cormorant|libre baskerville|dm serif|(?:^|[\s,'"])serif/.test(fams.replace(/sans-serif/g, ''))) out.font = 'serif';
     else if (/oswald|bebas|anton|condensed|impact|league gothic/.test(fams)) out.font = 'condensed';
-    else if (/nunito|quicksand|varela|comfortaa|fredoka|baloo|rounded/.test(fams)) out.font = 'rounded';
+    else if (/nunito(?!\s*sans)|quicksand|varela round|comfortaa|fredoka|baloo|rounded/.test(fams)) out.font = 'rounded';
     else if (/mono|courier|consolas|menlo/.test(fams)) out.font = 'mono';
     else if (fams) out.font = 'sans';
     var rad = []; css.replace(/([^{}]*){([^}]*)}/g, function (all, sel, body) { if (/btn|button|cta/i.test(sel)) { var r = /border-radius\s*:\s*([\d.]+)(px|rem|em|%)?/i.exec(body); if (r) rad.push(r[2] === '%' ? 50 : parseFloat(r[1]) * (/r?em/.test(r[2] || '') ? 16 : 1)); } return all; });
@@ -2095,7 +2120,16 @@
     return problems;
   }
 
-  var API = { parse: parse, render: render, edit: edit, editHtml: editHtml, checkSafety: checkSafety, isBrandName: isBrandName, analyseReference: analyseReference, refFromPalette: refFromPalette, applyReference: applyReference, refBrandClash: refBrandClash, cleanReferenceHtml: cleanReferenceHtml, validate: validate, slug: slug, esc: esc, TYPES: TYPES, types: ORDER.slice(), L: L, findColors: findColors, countText: countText, REFUSAL: REFUSAL };
+  // Hooks let the add-on files (types, renderer) extend the engine without changing it.
+  var HOOKS = { render: null, parse: [], edit: [], fallback: null };
+  function parseX(prompt, opts) { var spec = parse(prompt, opts); HOOKS.parse.forEach(function (f) { try { f(spec, String(prompt || '')); } catch (e) { } }); return spec; }
+  function renderX(spec, o) { return HOOKS.render ? HOOKS.render(spec, o) : render(spec); }
+  var API = { parse: parseX, render: renderX, renderClassic: render, edit: edit, editHtml: editHtml, checkSafety: checkSafety, isBrandName: isBrandName, analyseReference: analyseReference, refFromPalette: refFromPalette, applyReference: applyReference, refBrandClash: refBrandClash, cleanReferenceHtml: cleanReferenceHtml, validate: validate, slug: slug, esc: esc, TYPES: TYPES, types: ORDER.slice(), L: L, findColors: findColors, countText: countText, REFUSAL: REFUSAL };
+  API._hooks = HOOKS;
+  API._i = { checkSafety: checkSafety, esc: esc, icon: icon, IC: IC, mix: mix, lum: lum, contrast: contrast, sat: sat, hue: hue, rng: rng, pick: pick, shuffle: shuffle, hash: hash, clone: clone, slug: slug, cap: cap, titleCase: titleCase, trimPunct: trimPunct, uniq: uniq,
+    initials: initials, waNumber: waNumber, money: money, fill: fill, TYPES: TYPES, ORDER: ORDER, T: T, fmtDate: fmtDate, findDate: findDate, hex2rgb: hex2rgb, rgb2hex: rgb2hex, content: content, L: L, L_: L_, curFrom: curFrom, parseItems: parseItems,
+    sectionFromWord: sectionFromWord, KIND_LABEL: KIND_LABEL, SECTION_WORDS: SECTION_WORDS, PAGE_KIND: PAGE_KIND, WA_ICON: WA_ICON, applyTextEdits: applyTextEdits, editCore: editCore, addKind: addKind, removeKind: removeKind, kindIn: kindIn, itemsOf: itemsOf, label: label,
+    resetKeywords: function () { ALLKW = null; KIND_WORD_RESET(); }, REM_W: REM_W, ADD_W: ADD_W, STYLE_WORDS: STYLE_WORDS, DIAL: DIAL, CUR_RX: CUR_RX };
   G.AISite = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
