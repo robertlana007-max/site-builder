@@ -1492,7 +1492,7 @@
       .replace(/ href="#([^"/][^"]*)"/g, function (m, id) { return ids[id] ? ' href="#' + id + '-l2"' : m; });
   }
   // Same spec, same HTML: picture ids restart at every render (versions, downloads and reloads compare equal).
-  function renderSite(spec0, opts) { IMGN = 0; return altsOf(renderSite0(spec0, opts), spec0 && spec0.alts); }
+  function renderSite(spec0, opts) { IMGN = 0; var r = renderSite0(spec0, opts), al = spec0 && spec0.alts; if (typeof r === 'string') return altsOf(r, al); if (r && r.files) Object.keys(r.files).forEach(function (k) { if (/\.html$/.test(k)) r.files[k] = altsOf(r.files[k], al); }); return r; }
   // picture descriptions typed in the studio (alt text); '' marks a picture as decorative
   function altsOf(h, alts) {
     if (!alts || typeof alts !== 'object' || !Object.keys(alts).length) return h;
@@ -1887,7 +1887,7 @@
     nextPhoto: function (spec, slot) { var t = typeOf(spec), plan = phPlan(t), cur = spec.photos && spec.photos[slot], role = /^p-|^m-/.test(slot) ? 2 : /^tm-|^rv-|^av-/.test(slot) ? -1 : /^hero/.test(slot) ? 0 : 1; var tags = role < 0 ? ['person'] : plan[role]; var pool = []; tags.forEach(function (tg) { (BY_TAG[tg] || []).forEach(function (p) { if (pool.indexOf(p) < 0) pool.push(p); }); }); if (!pool.length) pool = PHOTOS; var i = cur && /^u:/.test(cur) ? pool.findIndex(function (p) { return 'u:' + p.id === cur; }) : -1; var nx = pool[(i + 1 + (i < 0 ? hash(slot) % pool.length : 0)) % pool.length]; spec.photos = spec.photos || {}; spec.photos[slot] = 'u:' + nx.id; return nx.id; },
     textEdit: function (spec, from, to) { from = String(from || '').trim(); to = String(to == null ? '' : to).trim(); if (!from || from === to) return false; spec.textEdits = (spec.textEdits || []).filter(function (e) { return e[0] !== from; }); spec.textEdits.forEach(function (e) { if (e[1] === from) e[1] = to; }); if (!spec.textEdits.some(function (e) { return e[1] === to && e[0] !== from; })) spec.textEdits.push([from, to]); return true; },
     linkEdit: function (spec, text, url) { spec.linkEdits = (spec.linkEdits || []).filter(function (e) { return e[0] !== text; }); spec.linkEdits.push([text, url]); return true; },
-    kinds: ['about', 'services', 'features', 'gallery', 'slider', 'testimonials', 'pricing', 'stats', 'team', 'faq', 'process', 'cta', 'newsletter', 'hours', 'booking', 'contact', 'logos', 'posts', 'countdown', 'timetable', 'progress', 'custom']
+    kinds: ['about', 'services', 'features', 'gallery', 'slider', 'testimonials', 'pricing', 'stats', 'team', 'faq', 'process', 'cta', 'newsletter', 'hours', 'booking', 'contact', 'logos', 'posts', 'countdown', 'timetable', 'progress', 'mapbox', 'custom']
   };
 
   // ---------- plug into the engine ----------

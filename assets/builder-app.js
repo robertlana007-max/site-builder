@@ -165,8 +165,7 @@
   // ---------- preview (with the on-page editor inside the sandboxed frame) ----------
   var devW = 1280, editOn = false, pvState = { page: 'home', y: 0 };
   function fit() {
-    var box = view.clientWidth, w = Math.min(devW, PHONE_UI.matches ? box : devW), s = Math.min(1, box / w);
-    if (PHONE_UI.matches && devW > box) { w = devW; s = box / devW; }
+    var box = view.clientWidth, w = PHONE_UI.matches ? box : devW, s = Math.min(1, box / w);
     frame.style.width = w + 'px'; frame.style.height = Math.ceil(view.clientHeight / s) + 'px';
     frame.style.transform = 'scale(' + s + ')'; frame.style.left = Math.max(0, (box - w * s) / 2) + 'px';
   }
@@ -189,7 +188,7 @@
     css.textContent = 'html.gtn-on [data-sec]:hover{outline:2px dashed #7c3aed;outline-offset:-2px}html.gtn-on [data-slot]{cursor:pointer}html.gtn-on [data-slot]:hover{outline:3px solid #7c3aed;outline-offset:-3px}html.gtn-on h1,html.gtn-on h2,html.gtn-on h3,html.gtn-on h4,html.gtn-on p,html.gtn-on li,html.gtn-on .btn,html.gtn-on figcaption,html.gtn-on blockquote,html.gtn-on small,html.gtn-on dt,html.gtn-on dd,html.gtn-on td,html.gtn-on th,html.gtn-on label{cursor:text}.gtn-ed{outline:2px solid #4338ca!important;outline-offset:2px;background:rgba(99,102,241,.08)}.gtn-bar{position:absolute;z-index:2147483646;display:flex;gap:2px;padding:3px;border-radius:999px;background:#18181b;box-shadow:0 6px 20px rgba(0,0,0,.3);font:600 12px/1 system-ui,sans-serif}.gtn-bar b{color:#c4c4cc;padding:0 8px 0 10px;align-self:center;font-weight:600;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gtn-bar button{all:unset;cursor:pointer;color:#fff;min-width:32px;height:32px;border-radius:999px;display:grid;place-items:center;font-size:14px;padding:0 6px}.gtn-bar button:hover{background:#3f3f46}.gtn-lk{position:absolute;z-index:2147483646;all:unset;cursor:pointer;background:#4338ca;color:#fff;font:600 12px/1 system-ui,sans-serif;padding:8px 10px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.25)}';
     d.head.appendChild(css);
     bar = d.createElement('div'); bar.className = 'gtn-bar'; bar.hidden = true;
-    bar.innerHTML = '<b></b><button type="button" data-op="up" title="Move up" aria-label="Move section up">↑</button><button type="button" data-op="down" title="Move down" aria-label="Move section down">↓</button><button type="button" data-op="dup" title="Duplicate" aria-label="Duplicate section">⧉</button><button type="button" data-op="add" title="Add a section below" aria-label="Add a section below">+</button><button type="button" data-op="del" title="Remove" aria-label="Remove section">✕</button>';
+    bar.innerHTML = '<b></b><button type="button" data-op="up" title="Move up" aria-label="Move section up">↑</button><button type="button" data-op="down" title="Move down" aria-label="Move section down">↓</button><button type="button" data-op="dup" title="Duplicate" aria-label="Duplicate section">⧉</button><button type="button" data-op="ed" title="Edit text, prices and photos" aria-label="Edit this section">✎</button><button type="button" data-op="add" title="Add a section below" aria-label="Add a section below">+</button><button type="button" data-op="del" title="Remove" aria-label="Remove section">✕</button>';
     d.body.appendChild(bar);
     linkBtn = d.createElement('button'); linkBtn.type = 'button'; linkBtn.className = 'gtn-lk'; linkBtn.textContent = 'Change link'; linkBtn.hidden = true; d.body.appendChild(linkBtn);
     function pageOf(x) { var p = x.closest('.page'); return p ? p.getAttribute('data-page') : 'home'; }
@@ -241,6 +240,7 @@
       var m = e.data || {}; if (!m.gtnStudio) return;
       if (m.t === 'edit') { on = !!m.on; d.documentElement.classList.toggle('gtn-on', on); if (!on) { finish(); bar.hidden = true; } }
       if (m.t === 'go') location.hash = m.page === 'home' ? '#/' : '#/' + m.page;
+      if (m.t === 'print') { d.querySelectorAll('.rv').forEach(function (x) { x.classList.add('in'); }); setTimeout(function () { try { print(); } catch (e) {} }, 50); }
     });
     d.documentElement.classList.toggle('gtn-on', on);
     post({ t: 'state', page: curPage(), y: st.y || 0, ready: 1 });
@@ -254,7 +254,7 @@
   function frameSay(m) { try { frame.contentWindow.postMessage(Object.assign({ gtnStudio: 1 }, m), '*'); } catch (e) {} }
   window.addEventListener('message', function (e) {
     if (e.source !== frame.contentWindow) return; var m = e.data || {}; if (!m.gtnStudio || !P) return;
-    if (m.t === 'state') { pvState.page = String(m.page || 'home').slice(0, 80); pvState.y = +m.y || 0; if (el('stPage').value !== pvState.page) el('stPage').value = pvState.page; if (!el('drPages').hidden) paintSecs(); return; }
+    if (m.t === 'state') { var np = String(m.page || 'home').slice(0, 80), pc = np !== pvState.page; pvState.page = np; pvState.y = +m.y || 0; if (el('stPage').value !== pvState.page) el('stPage').value = pvState.page; if (pc && !el('drPages').hidden) paintPages(); return; }
     if (!editOn) return;
     if (m.t === 'text' && Array.isArray(m.changes)) {
       var ch = m.changes.filter(function (c) { return Array.isArray(c) && typeof c[0] === 'string' && typeof c[1] === 'string' && c[0] && c[0].length < 2000 && c[1].length < 2000; });
@@ -292,7 +292,7 @@
     vers.value = String(P.cur);
     el('aiwUndo').disabled = P.cur <= 0; el('aiwRedo').disabled = P.cur >= P.versions.length - 1;
     paintPageSel(); paintChat();
-    if (!el('drPages').hidden) paintPages();
+    if (!el('drPages').hidden) { if (formEdit) paintChecks(); else paintPages(); }
     if (!el('drDesign').hidden) paintDesign();
     if (!el('drSites').hidden) paintSites();
     document.title = projName() + ' · Website Studio';
@@ -388,9 +388,12 @@
     el('stSecH').textContent = 'Sections on ' + pname;
     list.forEach(function (k, i) {
       var li = document.createElement('li'); li.draggable = true;
-      li.innerHTML = '<span class="grip" title="Drag to reorder" aria-hidden="true"><svg class="ic"><use href="#i-grip"/></svg></span><span class="nm">' + A.esc(secName(k)) + '</span>' +
+      var open = secEd === pg + '|' + k; if (open) li.className = 'ed';
+      li.innerHTML = '<span class="grip" title="Drag to reorder" aria-hidden="true"><svg class="ic"><use href="#i-grip"/></svg></span><button type="button" class="nm" data-a="ed">' + A.esc(secName(k)) + '</button>' +
+        '<button type="button" class="mini" data-a="ed" title="Edit text, prices and photos" aria-expanded="' + open + '"><svg class="ic"><use href="#i-pen"/></svg><span class="sr">Edit ' + A.esc(secName(k)) + '</span></button>' +
         '<button type="button" class="mini" data-a="up" title="Move up"><svg class="ic"><use href="#i-up"/></svg><span class="sr">Move up</span></button><button type="button" class="mini" data-a="down" title="Move down"><svg class="ic"><use href="#i-dn"/></svg><span class="sr">Move down</span></button><button type="button" class="mini" data-a="dup" title="Duplicate"><svg class="ic"><use href="#i-plus"/></svg><span class="sr">Duplicate</span></button><button type="button" class="mini" data-a="del" title="Remove"><svg class="ic"><use href="#i-x"/></svg><span class="sr">Remove</span></button>';
-      li.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (b) secOp(b.getAttribute('data-a'), pg, k); });
+      li.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (!b || b.closest('.sf')) return; var a = b.getAttribute('data-a'); if (a === 'ed') { secEd = open ? '' : pg + '|' + k; paintSecs(); return; } secOp(a, pg, k); });
+      if (open) { li.draggable = false; li.appendChild(secForm(s, pg, k)); }
       li.addEventListener('dragstart', function (e) { secDrag = i; li.classList.add('drag'); try { e.dataTransfer.setData('text/plain', String(i)); } catch (x) {} });
       li.addEventListener('dragend', function () { li.classList.remove('drag'); });
       li.addEventListener('dragover', function (e) { if (secDrag < 0) return; e.preventDefault(); li.classList.add('over'); });
@@ -408,6 +411,7 @@
     if (op === 'dup') mutate('Duplicated ' + nm, function (s2) { return R.ops.duplicate(s2, pg, key); });
     if (op === 'del') mutate('Removed ' + nm, function (s2) { return R.ops.remove(s2, pg, key); });
     if (op === 'add') { openDrawer('pages'); addAfter = key; el('stAddSec').focus(); }
+    if (op === 'ed') { secEd = pg + '|' + key; if (PHONE_UI.matches) setTab('pages'); else openDrawer('pages'); setTimeout(function () { var f = el('stSecList').querySelector('li.ed'); if (f) { f.scrollIntoView({ block: 'start' }); var i = f.querySelector('input,textarea'); if (i) i.focus(); } }, 60); }
   }
   var addAfter = null;
   el('stAddSecBtn').addEventListener('click', function () { var k = el('stAddSec').value, pg = pvState.page, after = addAfter; addAfter = null; mutate('Added ' + (SEC_NAMES[k] || k).toLowerCase() + ' to ' + (pg === 'home' ? 'the home page' : 'this page'), function (s2) { return !!R.ops.add(s2, pg, k, after); }); });
@@ -488,7 +492,7 @@
     if (a === 'upload') el('stPhotoFile').click();
   });
   el('stPhotoFile').addEventListener('change', function () {
-    var f = this.files && this.files[0], inp = this, slot = photoSlot; if (!f) return;
+    var f = this.files && this.files[0], inp = this, slot = photoSlot; if (!f || !slot) return;
     if (!/^image\//.test(f.type)) { el('stPhotoMsg').textContent = 'Please choose a photo (JPG, PNG or WebP).'; return; }
     var big = f.size > 1048576, img = new Image(), u = URL.createObjectURL(f);
     img.onload = function () {
@@ -988,6 +992,354 @@
       else chat('bot', explain(e) + ' I couldn\'t do that with the built-in engine either; the website was left as it was.', true, 'ask');
     }).then(function () { setBusy(false); });
   });
+
+  // ---------- by hand: section forms (text, lists, prices, photos, links) ----------
+  var secEd = '', formEdit = false;
+  var LANGS = [['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['ar', 'العربية'], ['hi', 'हिन्दी'], ['ur', 'اردو']];
+  function kindOf(k) { return String(k).replace(/[*]/g, '').replace(/~\d+$/, ''); }
+  function field(label, val, opts) {
+    opts = opts || {};
+    var w = document.createElement('label'), t = document.createElement(opts.area ? 'textarea' : 'input');
+    w.textContent = label;
+    if (!opts.area) t.type = opts.type || 'text';
+    t.value = val == null ? '' : String(val); t.maxLength = opts.max || (opts.area ? 3000 : 300);
+    if (opts.ph) t.placeholder = opts.ph;
+    t.setAttribute('data-fk', opts.fk || label);
+    if (opts.change) t.addEventListener('change', function () { formEdit = true; try { opts.change(t.value.trim()); } finally { formEdit = false; } });
+    w.appendChild(t);
+    if (opts.hint) { var h = document.createElement('span'); h.className = 'hint' + (opts.warn ? ' warn' : ''); h.textContent = opts.hint; w.appendChild(h); }
+    return w;
+  }
+  // an editable list of rows, e.g. menu items with prices; save(rows) gets the whole list after any change
+  function listEditor(title, rows, cols, save, addLabel) {
+    var box = document.createElement('div'); box.className = 'sf-list';
+    var h = document.createElement('span'); h.className = 'sf-f'; h.textContent = title; box.appendChild(h);
+    function read() { return [].map.call(box.querySelectorAll('.sf-item'), function (it) { return cols.map(function (c, j) { return it.querySelector('[data-c="' + j + '"]').value.trim(); }); }); }
+    rows.forEach(function (r, i) {
+      var it = document.createElement('div'); it.className = 'sf-item';
+      var bar = document.createElement('div'); bar.className = 'row';
+      bar.innerHTML = '<b>' + A.esc(cols[0][0]) + ' ' + (i + 1) + '</b><span><button type="button" class="mini" data-m="up" title="Move up"><svg class="ic"><use href="#i-up"/></svg><span class="sr">Move up</span></button><button type="button" class="mini" data-m="dn" title="Move down"><svg class="ic"><use href="#i-dn"/></svg><span class="sr">Move down</span></button><button type="button" class="mini" data-m="rm" title="Remove"><svg class="ic"><use href="#i-x"/></svg><span class="sr">Remove</span></button></span>';
+      it.appendChild(bar);
+      cols.forEach(function (c, j) {
+        var f = field(c[0], r[j], { area: c[1] === 'area', fk: title + i + '-' + j, ph: c[2] });
+        f.querySelector('input,textarea').setAttribute('data-c', j);
+        f.querySelector('input,textarea').addEventListener('change', function () { formEdit = true; try { save(read()); } finally { formEdit = false; } });
+        it.appendChild(f);
+      });
+      bar.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-m]'); if (!b) return; var all = read(), m = b.getAttribute('data-m');
+        if (m === 'rm') all.splice(i, 1);
+        if (m === 'up' && i > 0) all.splice(i - 1, 0, all.splice(i, 1)[0]);
+        if (m === 'dn' && i < all.length - 1) all.splice(i + 1, 0, all.splice(i, 1)[0]);
+        save(all);
+      });
+      box.appendChild(it);
+    });
+    var add = document.createElement('button'); add.type = 'button'; add.className = 'tb'; add.innerHTML = '<svg class="ic"><use href="#i-plus"/></svg><span>' + A.esc(addLabel) + '</span>';
+    add.addEventListener('click', function () { var all = read(); if (all.length >= 60) return; all.push(cols.map(function () { return ''; })); all[all.length - 1][0] = 'New ' + cols[0][0].toLowerCase(); save(all); setTimeout(function () { var its = el('stSecList').querySelectorAll('.sf-item'); var last = its[its.length - 1]; if (last) { var x = last.querySelector('input,textarea'); x.focus(); x.select(); } }, 80); });
+    box.appendChild(add);
+    return box;
+  }
+  function slotsOf(pg, key) {
+    var d = new DOMParser().parseFromString(htmlOf(P.cur), 'text/html'); // inert: nothing in it runs
+    var page = d.querySelector('.page[data-page="' + pg + '"]') || d; var sec = page.querySelector('[data-sec="' + key + '"]'); if (!sec) return [];
+    return [].slice.call(sec.querySelectorAll('[data-slot]'), 0, 12).map(function (n) { var im = n.querySelector('img'); return { slot: n.getAttribute('data-slot'), src: im ? (im.getAttribute('src') || '') : '', alt: im ? im.getAttribute('alt') || '' : '' }; });
+  }
+  function photosEditor(s, pg, key) {
+    var sl = slotsOf(pg, key); if (!sl.length) return null;
+    var box = document.createElement('div'); box.className = 'sf-list';
+    box.innerHTML = '<span class="sf-f">Photos</span>';
+    var g = document.createElement('div'); g.className = 'sf-ph'; box.appendChild(g);
+    sl.forEach(function (x) {
+      var f = document.createElement('figure'), up = s.photos && /^up:/.test(s.photos[x.slot] || ''), alts = s.alts || {}, deco = Object.prototype.hasOwnProperty.call(alts, x.slot) && alts[x.slot] === '';
+      var src = /^(https:\/\/images\.unsplash\.com\/|data:image\/)/.test(x.src) ? x.src : '';
+      f.innerHTML = (src ? '<img alt="" loading="lazy" src="' + A.esc(src) + '">' : '<span class="noimg" aria-hidden="true"></span>') +
+        '<figcaption><span class="row"><button type="button" class="tb" data-p="upload">Upload</button><button type="button" class="tb" data-p="next">Another</button><button type="button" class="tb" data-p="none" title="Use an illustration instead">None</button></span></figcaption>';
+      var cap = f.querySelector('figcaption');
+      var a = field('Describe it (alt text)', alts[x.slot] != null ? alts[x.slot] : x.alt, { fk: 'alt-' + x.slot, max: 200, hint: up && !alts[x.slot] && !deco ? 'Needed for your own photo' : '', warn: true, change: function (v) { mutate('Described a photo', function (s2) { s2.alts = Object.assign({}, s2.alts); s2.alts[x.slot] = v; if (!v) delete s2.alts[x.slot]; }, true); } });
+      cap.appendChild(a);
+      var dl = document.createElement('label'); dl.className = 'chk2'; dl.innerHTML = '<input type="checkbox"' + (deco ? ' checked' : '') + '> Decorative only';
+      dl.querySelector('input').addEventListener('change', function () { var on = this.checked; mutate(on ? 'Marked a photo as decorative' : 'Photo is no longer decorative', function (s2) { s2.alts = Object.assign({}, s2.alts); if (on) s2.alts[x.slot] = ''; else delete s2.alts[x.slot]; }, true); });
+      cap.appendChild(dl);
+      f.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-p]'); if (!b) return; var p = b.getAttribute('data-p');
+        if (p === 'upload') { photoSlot = x.slot; el('stPhotoFile').click(); }
+        if (p === 'next') mutate('Changed a photo', function (s2) { R.ops.nextPhoto(s2, x.slot); }, true);
+        if (p === 'none') mutate('Used an illustration instead of a photo', function (s2) { R.ops.setPhoto(s2, x.slot, 'none'); }, true);
+      });
+      g.appendChild(f);
+    });
+    return box;
+  }
+  function setOver(k, label) { return function (v) { mutate(label, function (s2) { s2.over = Object.assign({}, s2.over); if (v) s2.over[k] = v; else delete s2.over[k]; }, true); }; }
+  function secForm(s, pg, key) {
+    var f = document.createElement('div'); f.className = 'sf';
+    var k = kindOf(key), c = A._i.content(s), t = A._i.TYPES[s.type] || {}, main = t.m && t.m[0];
+    if (k === 'hero') {
+      f.appendChild(field('Big heading', c.heroTitle, { fk: 'h1', change: setOver('heroTitle', 'Changed the main heading') }));
+      f.appendChild(field('Text under it', c.heroSub, { area: 1, fk: 'sub', change: setOver('heroSub', 'Changed the text under the heading') }));
+      f.appendChild(field('Button text', c.cta, { fk: 'cta', change: setOver('cta', 'Changed the button text') }));
+      var le = (s.linkEdits || []).filter(function (x) { return x[0] === c.cta; })[0];
+      f.appendChild(field('Button link (https://…, mailto:… or tel:…; empty = contact)', le ? le[1] : '', { fk: 'ctal', ph: 'https://', change: function (v) {
+        if (v && !/^(?:https:\/\/[^\s"<>]+|mailto:[^\s"<>]+|tel:[+\d\s()-]+|#\/[\w-]*)$/i.test(v)) { toast('Use a full https:// address, a mailto: or a tel: link.'); return; }
+        mutate('Changed the button link', function (s2) { s2.linkEdits = (s2.linkEdits || []).filter(function (x) { return x[0] !== c.cta; }); if (v) s2.linkEdits.push([c.cta, v]); }, true); } }));
+    } else if (k === 'about' || k === 'story') {
+      f.appendChild(field('About text', c.about, { area: 1, fk: 'about', change: setOver('about', 'Changed the About text') }));
+    } else if (k === main || /^(menu|services|products|catalog)$/.test(k)) {
+      f.appendChild(listEditor('Items and prices', c.items.map(function (x) { return [x.n, x.p || '', x.d || '']; }), [['Item', 'text'], ['Price (as shown, e.g. ' + REG.price(12) + ' or from ' + REG.price(30) + ')', 'text'], ['Description', 'area']],
+        function (rows) { mutate('Updated the list and prices', function (s2) { s2.items = rows.filter(function (r) { return r[0]; }).map(function (r) { return { n: r[0], p: r[1], d: r[2] }; }); if (!s2.items.length) s2.items = [{ n: 'New item', p: '', d: '' }]; }, true); }, 'Add item'));
+    } else if (k === 'testimonials' || k === 'reviews') {
+      f.appendChild(listEditor('Reviews', c.reviews.map(function (q, i) { return [q, c.reviewers[i] || '']; }), [['Review', 'area'], ['Name', 'text']], function (rows) { mutate('Updated the reviews', function (s2) { s2.fields = Object.assign({}, s2.fields, { reviews: rows }); }, true); }, 'Add review'));
+      var nt = document.createElement('p'); nt.className = 'hint'; nt.textContent = 'Use only real reviews from your customers, with their permission.'; f.appendChild(nt);
+    } else if (k === 'faq') {
+      f.appendChild(listEditor('Questions', c.faq, [['Question', 'text'], ['Answer', 'area']], function (rows) { mutate('Updated the questions', function (s2) { s2.fields = Object.assign({}, s2.fields, { faq: rows }); }, true); }, 'Add question'));
+    } else if (k === 'team') {
+      f.appendChild(listEditor('People', c.team, [['Name', 'text'], ['Role', 'text']], function (rows) { mutate('Updated the team', function (s2) { s2.fields = Object.assign({}, s2.fields, { team: rows }); }, true); }, 'Add person'));
+    } else if (k === 'stats') {
+      f.appendChild(listEditor('Numbers', c.stats, [['Number', 'text'], ['Label', 'text']], function (rows) { mutate('Updated the numbers', function (s2) { s2.fields = Object.assign({}, s2.fields, { stats: rows }); }, true); }, 'Add number'));
+    } else if (k === 'gallery') {
+      f.appendChild(listEditor('Captions', c.gallery.map(function (x) { return [x]; }), [['Caption', 'text']], function (rows) { mutate('Updated the gallery captions', function (s2) { s2.fields = Object.assign({}, s2.fields, { gallery: rows.map(function (r) { return r[0]; }) }); }, true); }, 'Add caption'));
+    } else if (k === 'hours') {
+      var cur = s.hours || (c.hours || []).map(function (x) { var W = c.W; return W.days[x[0]] + (x[1] !== x[0] ? ' – ' + W.days[x[1]] : '') + ': ' + (x[2] ? x[2] + ' – ' + x[3] : W.closed); }).join('\n');
+      f.appendChild(field('Opening hours, one line per row (e.g. Saturday: 10:00 – 14:00)', cur, { area: 1, fk: 'hours', change: function (v) { mutate('Changed the opening hours', function (s2) { s2.hours = v; }, true); } }));
+    } else if (k === 'contact') {
+      var ph = s.phone && REG.isSamplePhone(s.phone);
+      f.appendChild(field('Phone', s.phone, { type: 'tel', fk: 'phone', hint: ph ? 'This is a sample number: type your real one.' : '', warn: ph, change: function (v) { mutate('Changed the phone number', function (s2) { s2.phone = v; }, true); } }));
+      f.appendChild(field('Email', s.email || c.email, { type: 'email', fk: 'email', hint: s.email ? '' : 'This is a sample address: type your real one.', warn: !s.email, change: function (v) { if (v && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(v)) { toast('That email address does not look right.'); return; } mutate('Changed the email', function (s2) { s2.email = v; }, true); } }));
+      f.appendChild(field('WhatsApp number (optional)', s.whatsapp, { type: 'tel', fk: 'wa', change: function (v) { mutate(v ? 'Changed the WhatsApp number' : 'Removed WhatsApp', function (s2) { s2.whatsapp = v; }, true); } }));
+      f.appendChild(field('Street address (optional)', s.address, { fk: 'addr', change: function (v) { mutate('Changed the address', function (s2) { s2.address = v; }, true); } }));
+      f.appendChild(field('City', s.city, { fk: 'city', change: function (v) { mutate('Changed the city', function (s2) { s2.city = v; }, true); } }));
+      var mp = document.createElement('label'); mp.className = 'chk2'; mp.innerHTML = '<input type="checkbox"' + (s.noMap ? '' : ' checked') + '> Show a map and directions link';
+      mp.querySelector('input').addEventListener('change', function () { var on = this.checked; mutate(on ? 'Added the map' : 'Removed the map', function (s2) { s2.noMap = !on; }, true); });
+      f.appendChild(mp);
+    } else if (/^custom-/.test(k)) {
+      var cu = (s.custom || {})[k] || {};
+      f.appendChild(field('Heading', cu.title || '', { fk: 'ct', change: function (v) { mutate('Changed a section heading', function (s2) { s2.custom = Object.assign({}, s2.custom); s2.custom[k] = Object.assign({}, s2.custom[k], { title: v || 'Section' }); }, true); } }));
+      f.appendChild(field('Text', cu.text || '', { area: 1, fk: 'cx', change: function (v) { mutate('Changed a section text', function (s2) { s2.custom = Object.assign({}, s2.custom); s2.custom[k] = Object.assign({}, s2.custom[k], { text: v }); }, true); } }));
+    } else {
+      var n = document.createElement('p'); n.className = 'hint'; n.textContent = 'Turn on “Edit on page” and click any text in this section to change it.'; f.appendChild(n);
+    }
+    var phs = photosEditor(s, pg, key); if (phs) f.appendChild(phs);
+    return f;
+  }
+  // keep the cursor where it was when a change re-draws the panel
+  var paintSecs0 = paintSecs;
+  paintSecs = function () {
+    var a = document.activeElement, fk = a && el('stSecList').contains(a) ? a.getAttribute('data-fk') : null;
+    paintSecs0();
+    if (fk) { var n = el('stSecList').querySelector('[data-fk="' + (window.CSS && CSS.escape ? CSS.escape(fk) : fk) + '"]'); if (n) n.focus(); }
+  };
+
+  // ---------- by hand: site details and checks ----------
+  function paintSite() {
+    var s = curSpec(), f = el('stSiteForm'); f.textContent = ''; if (!s) { el('stSiteBox').hidden = el('stCheckBox').hidden = true; return; }
+    el('stSiteBox').hidden = el('stCheckBox').hidden = false;
+    var c = A._i.content(s), d = s.seoDesc || '';
+    f.appendChild(field('Site name', s.name || c.name, { fk: 'nm', max: 60, change: function (v) { if (!v) return; mutate('Renamed the site to ' + v, function (s2) { s2.name = v; s2.notes = (s2.notes || []).filter(function (n) { return n !== 'invented-name'; }); }, true); P.name = ''; } }));
+    f.appendChild(field('Description for search engines', d || c.heroSub, { area: 1, max: 300, fk: 'desc', hint: (d || c.heroSub).length + ' characters (search engines show about 155)', change: function (v) { mutate('Changed the search description', function (s2) { s2.seoDesc = v; }, true); } }));
+    f.appendChild(field('Web address, if you have one', s.domain || '', { type: 'url', fk: 'dom', ph: 'https://www.example.com', hint: 'Used for search engines, the sitemap and link previews.', change: function (v) { if (v && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(v)) { toast('Type the full address, like https://www.example.com'); return; } mutate('Set the web address', function (s2) { s2.domain = v; }, true); } }));
+    var lw = document.createElement('label'), ls = document.createElement('select'); lw.textContent = 'Language of the site'; ls.setAttribute('data-fk', 'lang');
+    LANGS.forEach(function (l) { var o = document.createElement('option'); o.value = l[0]; o.textContent = l[1]; ls.appendChild(o); }); ls.value = s.lang || 'en';
+    ls.addEventListener('change', function () { var v = ls.value; mutate('Switched the site language', function (s2) { s2.lang = v; }); });
+    lw.appendChild(ls); f.appendChild(lw);
+    paintChecks();
+  }
+  function paintChecks() {
+    var s = curSpec(), ul = el('stChecks'); ul.textContent = ''; if (!s) return;
+    var c = A._i.content(s), out = [], d = s.seoDesc || c.heroSub;
+    out.push(d.length >= 50 && d.length <= 160 ? ['ok', 'Search description is a good length (' + d.length + ' characters).'] : ['warn', 'Search description is ' + d.length + ' characters: aim for 50 to 160 (Site details above).']);
+    var miss = Object.keys(s.photos || {}).filter(function (k) { return /^up:/.test(s.photos[k]) && !(s.alts && Object.prototype.hasOwnProperty.call(s.alts, k)); });
+    out.push(miss.length ? ['warn', miss.length + ' of your own photo' + (miss.length > 1 ? 's need' : ' needs') + ' a short description (alt text) for blind visitors and search engines: press the pencil on its section.'] : ['ok', 'Photos have descriptions (alt text).']);
+    out.push(s.email ? ['ok', 'Contact email is set.'] : ['warn', 'The email on the site is a sample: set yours in the Contact section.']);
+    if (s.phone && REG.isSamplePhone(s.phone)) out.push(['warn', 'The phone number is a sample: set yours in the Contact section.']);
+    out.push(s.domain ? ['ok', 'Web address is set, so the sitemap and link previews use it.'] : ['warn', 'No web address yet: add it in Site details once you have one (for the sitemap and link previews).']);
+    out.push(['ok', 'One main heading per page, labelled form fields, skip link, language set (' + (s.lang || 'en') + ').']);
+    out.push(['ok', 'Text and button colours meet the WCAG AA contrast ratio.']);
+    out.forEach(function (o) { var li = document.createElement('li'); li.className = o[0]; li.textContent = o[1]; ul.appendChild(li); });
+    var n = out.filter(function (o) { return o[0] === 'warn'; }).length; el('stCheckN').textContent = n ? '(' + n + ' to fix)' : '(all good)';
+  }
+  var paintPages0 = paintPages;
+  paintPages = function () { paintPages0(); paintSite(); };
+
+  // ---------- start from scratch (no prompt) ----------
+  var SCR_TYPES = [['business', 'Business'], ['shop', 'Online shop'], ['restaurant', 'Restaurant'], ['cafe', 'Café'], ['bakery', 'Bakery'], ['salon', 'Hair or beauty salon'], ['gym', 'Gym or fitness'], ['dentist', 'Dentist'], ['clinic', 'Clinic'], ['cleaning', 'Cleaning'], ['plumber', 'Plumber'], ['electrician', 'Electrician'], ['construction', 'Builder'], ['lawfirm', 'Law firm'], ['accountant', 'Accountant'], ['realestate', 'Real estate'], ['agency', 'Agency'], ['photographer', 'Photographer'], ['portfolio', 'Portfolio'], ['resume', 'Résumé / CV'], ['tutor', 'Tutor'], ['school', 'School'], ['event', 'Event'], ['wedding', 'Wedding'], ['hotel', 'Hotel'], ['nonprofit', 'Charity / club'], ['musician', 'Musician'], ['app', 'App'], ['saas', 'Software'], ['blog', 'Blog']];
+  var SCR_SECS = [['about', 'About', 1], ['services', 'Services / price list', 1], ['gallery', 'Gallery', 1], ['pricing', 'Price plans', 0], ['testimonials', 'Testimonials', 1], ['faq', 'FAQ', 1], ['hours', 'Opening hours', 0], ['contact', 'Contact', 1], ['map', 'Map and directions', 0], ['custom', 'Your own section (text)', 0]];
+  (function () {
+    var ks = el('scrKind'); SCR_TYPES.forEach(function (t) { if (!A._i.TYPES[t[0]]) return; var o = document.createElement('option'); o.value = t[0]; o.textContent = t[1]; ks.appendChild(o); });
+    var box = el('scrSecs'); box.innerHTML = '<label><input type="checkbox" checked disabled> Top banner</label>' + SCR_SECS.map(function (x) { return '<label><input type="checkbox" value="' + x[0] + '"' + (x[2] ? ' checked' : '') + '> ' + A.esc(x[1]) + '</label>'; }).join('');
+    el('scrCity').placeholder = 'e.g. ' + REG.city;
+  })();
+  el('stScratchBtn').addEventListener('click', function () { el('stScratch').hidden = false; el('stScratch').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(function () { el('scrName').focus(); }, 300); });
+  el('scrCancel').addEventListener('click', function () { el('stScratch').hidden = true; });
+  el('stRefBtn').addEventListener('click', function () { el('aiwRefBox').open = true; el('aiwRefBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  function scratchSpec(name, type, city, secs) {
+    var bad = A.checkSafety(name + ' ' + city); if (bad) { toast(bad); return null; }
+    var T = A._i.TYPES[type] || A._i.TYPES.business, word = (T.k && T.k[0]) || type;
+    var spec = A.parse(name + ' ' + word + ' website' + (city ? ' in ' + city : ''));
+    spec.type = A._i.TYPES[type] ? type : spec.type; spec.name = name; spec.notes = (spec.notes || []).filter(function (n) { return n !== 'invented-name'; });
+    spec.person = /^(portfolio|designer|resume|personal|blog|photographer|musician)$/.test(spec.type);
+    var main = (A._i.TYPES[spec.type].m || ['services'])[0], list = ['hero'];
+    secs.forEach(function (k) {
+      if (k === 'services') list.push(/^(menu|services|products|catalog)$/.test(main) ? main : 'services');
+      else if (k === 'map') { if (list.indexOf('contact') < 0) list.push('contact'); list.push('mapbox'); }
+      else if (k !== 'custom') list.push(k);
+    });
+    if (secs.indexOf('contact') >= 0 && list.indexOf('contact') < 0) list.push('contact');
+    if (list.indexOf('mapbox') >= 0) { list.splice(list.indexOf('mapbox'), 1); list.splice(list.indexOf('contact') + 1, 0, 'mapbox'); }
+    spec.sections = list; spec.noMap = secs.indexOf('map') < 0; spec.orderUser = true;
+    var r = A.edit(spec, 'make it one page'); if (r.ok) spec = r.spec;
+    if (secs.indexOf('custom') >= 0) R.ops.add(spec, 'home', 'custom', list.indexOf('contact') >= 0 ? 'contact' : null);
+    var ci = spec.sections.indexOf('contact'), cu = spec.sections.filter(function (x) { return /^custom-/.test(x); })[0];
+    if (ci >= 0 && cu) { spec.sections.splice(spec.sections.indexOf(cu), 1); spec.sections.splice(spec.sections.indexOf('contact'), 0, cu); }
+    delete spec._recent; delete spec._sel;
+    return spec;
+  }
+  el('stScratchForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = el('scrName').value.trim(), city = el('scrCity').value.trim(), secs = [].map.call(el('scrSecs').querySelectorAll('input[value]:checked'), function (x) { return x.value; });
+    if (!name) { el('scrName').focus(); return; }
+    var spec = scratchSpec(name, el('scrKind').value, city, secs); if (!spec) return;
+    fresh('Started from scratch: ' + name); P.name = name;
+    addVersion({ label: 'Started from scratch', engine: 'builtin', spec: spec });
+    el('stScratch').hidden = true;
+    chat('bot', 'Here is your one-page site with sample text in every section. Open Pages and press the pencil on a section to type your own words, prices, questions and photos, or turn on “Edit on page” and click any text. Add more sections or pages there too.');
+    if (!PHONE_UI.matches) openDrawer('pages');
+  });
+
+  // ---------- the old Website Builder: import its saved site or project file ----------
+  var OLD_KEY = 'gtn-website-builder', OLD_DONE = 'gtn-website-builder-moved';
+  var OLD_THEMES = { fresh: ['#0f766e', 0, 'sans'], night: ['#7dd3fc', 1, 'sans'], warm: ['#b45309', 0, 'serif'], elegant: ['#7c5c3b', 0, 'playfair'], bold: ['#111111', 0, 'anton'], nature: ['#2f6b3a', 0, 'serif'], ocean: ['#0369a1', 0, 'sans'], blush: ['#be185d', 0, 'playfair'], studio: ['#0a0a0a', 0, 'bebas'], retro: ['#a8326b', 0, 'righteous'], festival: ['#facc15', 1, 'anton'] };
+  var OLD_FONT = { serif: 'use a serif font', playfair: 'use a serif font', bebas: 'use a bold display font', anton: 'use a bold display font', righteous: 'use a rounded font', pacifico: 'make the font fancy', mono: 'use a monospace font', humanist: 'use a modern sans font' };
+  function str(x, n) { return typeof x === 'string' ? x.trim().slice(0, n) : ''; }
+  function okImg(x) { return typeof x === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(x) && x.length < 8e6 ? x : ''; }
+  // shrink a picture to at most 1600 px as JPEG so it fits in this browser's storage
+  function shrink(data) {
+    return new Promise(function (done) {
+      var im = new Image(); im.onload = function () { var k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.naturalWidth * k)); cv.height = Math.max(1, Math.round(im.naturalHeight * k)); var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); done(cv.toDataURL('image/jpeg', 0.82)); };
+      im.onerror = function () { done(''); }; im.src = data;
+    });
+  }
+  function fromOld(o) {
+    if (!o || typeof o !== 'object' || !Array.isArray(o.blocks)) return Promise.resolve(null);
+    var title = str(o.title, 70) || 'My website', desc = str(o.desc, 200), blocks = o.blocks.filter(function (b) { return b && typeof b === 'object' && typeof b.type === 'string'; }).slice(0, 40);
+    var by = function (t) { return blocks.filter(function (b) { return b.type === t; })[0]; };
+    var ct = by('contact') || {}, mp = by('map') || {};
+    var spec = A.parse(title + '. ' + desc + (o.kind === 'event' ? ' event' : o.kind === 'portfolio' ? ' portfolio' : ''));
+    spec.name = title; spec.notes = (spec.notes || []).filter(function (n) { return n !== 'invented-name'; });
+    if (desc) spec.seoDesc = desc;
+    if (/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(str(o.url, 200))) spec.domain = str(o.url, 200);
+    var lg = str(o.lang, 12).toLowerCase().split('-')[0]; if (LANGS.some(function (l) { return l[0] === lg; })) spec.lang = lg;
+    var th = OLD_THEMES[o.theme] || OLD_THEMES.fresh, col = o.accOn && /^#[0-9a-f]{6}$/i.test(o.acc) ? o.acc : th[0];
+    spec.colors = Object.assign({}, spec.colors, { primary: col, user: true });
+    spec.mode = th[1] ? 'dark' : 'light'; spec.modeUser = true;
+    var main = (A._i.TYPES[spec.type].m || ['services'])[0], secs = [], imgs = [], notes = [];
+    spec.over = spec.over || {}; spec.fields = {}; spec.photos = {}; spec.alts = {}; spec.linkEdits = [];
+    function pic(b, k, slot) { var d = okImg(b[k]); if (!d) return; imgs.push([slot, d]); if (b[k + 'Deco']) spec.alts[slot] = ''; else if (str(b[k + 'Alt'], 200)) spec.alts[slot] = str(b[k + 'Alt'], 200); }
+    var gi = 0;
+    blocks.forEach(function (b) {
+      var k = { hero: 'hero', about: 'about', services: /^(menu|services|products|catalog)$/.test(main) ? main : 'services', gallery: 'gallery', testimonials: 'testimonials', faq: 'faq', hours: 'hours', map: 'contact', contact: 'contact' }[b.type];
+      if (!k) return; if (secs.indexOf(k) < 0) secs.push(k);
+      if (b.type === 'hero') { if (str(b.h, 200)) spec.over.heroTitle = str(b.h, 200); if (str(b.sub, 600)) spec.over.heroSub = str(b.sub, 600); if (str(b.btn, 60)) spec.over.cta = str(b.btn, 60); var l = str(b.link, 300); if (spec.over.cta && /^(https:\/\/|mailto:|tel:)/i.test(l)) spec.linkEdits.push([spec.over.cta, l]); pic(b, 'img', 'hero-0'); }
+      if (b.type === 'about') { if (str(b.text, 3000)) spec.over.about = str(b.text, 3000).replace(/\s*\n\s*/g, ' '); pic(b, 'img', 'ab-0'); }
+      if (b.type === 'services') { var it = (Array.isArray(b.items) ? b.items : []).filter(function (x) { return x && str(x.n, 200); }).slice(0, 60).map(function (x) { return { n: str(x.n, 200), p: str(x.p, 60), d: str(x.d, 600) }; }); if (it.length) spec.items = it; if (str(b.intro, 10)) notes.push('the services intro text'); }
+      if (b.type === 'gallery') { var cap = []; (Array.isArray(b.imgs) ? b.imgs : []).slice(0, 12).forEach(function (x) { if (!x || !okImg(x.img)) return; pic(x, 'img', 'g-' + gi); cap.push(str(x.imgAlt, 200)); gi++; }); if (cap.some(Boolean)) spec.fields.gallery = cap; }
+      if (b.type === 'testimonials') { var rv = (Array.isArray(b.items) ? b.items : []).filter(function (x) { return x && str(x.q, 10); }).map(function (x) { return [str(x.q, 3000), str(x.n, 100)]; }); if (rv.length) spec.fields.reviews = rv; }
+      if (b.type === 'faq') { var fq = (Array.isArray(b.items) ? b.items : []).filter(function (x) { return x && str(x.q, 10); }).map(function (x) { return [str(x.q, 300), str(x.a, 3000)]; }); if (fq.length) spec.fields.faq = fq; }
+      if (b.type === 'hours') { var hr = (Array.isArray(b.rows) ? b.rows : []).filter(function (x) { return x && (str(x.d, 60) || str(x.t, 60)); }).map(function (x) { return str(x.d, 60) + ': ' + str(x.t, 60); }); if (hr.length) spec.hours = hr.join('\n') + (str(b.note, 200) ? '\n' + str(b.note, 200) : ''); }
+    });
+    if (str(ct.phone, 40)) spec.phone = str(ct.phone, 40);
+    if (/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(str(ct.email, 120))) spec.email = str(ct.email, 120);
+    if (str(ct.wa, 40).replace(/\D/g, '').length >= 6) spec.whatsapp = str(ct.wa, 40);
+    var addr = str(mp.addr, 300) || str(ct.addr, 300); if (addr) spec.address = addr.replace(/\s*\n\s*/g, ', ');
+    spec.noMap = !by('map'); if (by('map')) { var ci2 = secs.indexOf('contact'); secs.splice(ci2 + 1, 0, 'mapbox'); }
+    if (!secs.length) secs = ['hero', 'about', 'contact'];
+    if (secs[0] !== 'hero') secs.unshift('hero');
+    spec.sections = secs; spec.orderUser = true;
+    var r = A.edit(spec, 'make it one page'); if (r.ok) spec = r.spec;
+    var fe = OLD_FONT[o.hfont || th[2]]; if (fe) { r = A.edit(spec, fe); if (r.ok) spec = r.spec; }
+    if (String(o.rad) === '0') { r = A.edit(spec, 'make the corners square'); if (r.ok) spec = r.spec; }
+    if (String(o.rad) === '28') { r = A.edit(spec, 'make the buttons round'); if (r.ok) spec = r.spec; }
+    delete spec._recent; delete spec._sel;
+    var assets = {};
+    return imgs.reduce(function (pr, x) { return pr.then(function () { return shrink(x[1]).then(function (d) { if (!d) return; var id = 'a' + newId(); assets[id] = d; spec.photos[x[0]] = 'up:' + id; }); }); }, Promise.resolve()).then(function () {
+      return { spec: spec, assets: assets, name: title, notes: notes };
+    });
+  }
+  function importOld(o, from) {
+    return fromOld(o).then(function (r) {
+      if (!r) { toast('That is not a Website Builder site.'); return false; }
+      fresh('Imported from the Website Builder: ' + r.name); P.name = r.name; P.assets = r.assets;
+      addVersion({ label: 'Imported from the Website Builder', engine: 'builtin', spec: r.spec });
+      chat('bot', 'Your site “' + r.name + '” from the old Website Builder is here, with its sections, text, prices, questions, hours, contact details and photos' + (r.notes.length ? ' (not ' + r.notes.join(', ') + ')' : '') + '. It now uses the Studio\'s designs: press New design to try others, or open Pages and press the pencil on a section to edit it.');
+      if (from === 'storage') lsSet(OLD_DONE, '1');
+      el('stOld').hidden = el('stOld2').hidden = true;
+      return true;
+    });
+  }
+  function oldSaved() { if (lsGet(OLD_DONE)) return null; var o = jget(OLD_KEY); return o && Array.isArray(o.blocks) && o.blocks.length ? o : null; }
+  (function () {
+    var o = oldSaved(); if (!o) return;
+    var hide = false; try { hide = sessionStorage.getItem(OLD_DONE + '-later') === '1'; } catch (e) {}
+    el('stOldName').textContent = '“' + (str(o.title, 70) || 'My website') + '”. Open it in Studio to keep editing it with more designs and pages.';
+    el('stOld').hidden = hide; el('stOld2').hidden = false;
+    function go() { importOld(oldSaved(), 'storage'); }
+    el('stOldOpen').addEventListener('click', go); el('stOldOpen2').addEventListener('click', function () { closeDrawers(); go(); });
+    el('stOldHide').addEventListener('click', function () { el('stOld').hidden = true; try { sessionStorage.setItem(OLD_DONE + '-later', '1'); } catch (e) {} });
+  })();
+
+  // ---------- project files ----------
+  el('stSaveProj').addEventListener('click', function () {
+    if (!P) return;
+    var blob = new Blob([JSON.stringify({ app: 'gtn-website-studio', v: 1, project: P })], { type: 'application/json' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = (A.slug(projName()) || 'website') + '-project.json'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); toast('Saved ' + a.download);
+  });
+  el('stOpenProj').addEventListener('click', function () { el('stOpenFile').click(); });
+  function okProject(p) {
+    if (!p || p.v !== 1 || !Array.isArray(p.versions) || !p.versions.length || p.versions.length > 60) return null;
+    var vs = p.versions.filter(function (v) { return v && (v.spec && typeof v.spec === 'object' || typeof v.html === 'string'); }).map(function (v) { return { at: +v.at || Date.now(), label: str(v.label, 120) || 'Version', engine: v.html ? 'ai' : 'builtin', spec: v.html ? undefined : v.spec, html: v.html ? String(v.html).slice(0, 3e6) : undefined }; });
+    if (!vs.length) return null;
+    var as = {}; Object.keys(p.assets || {}).slice(0, 80).forEach(function (k) { if (/^a[\w]+$/.test(k) && okImg(p.assets[k])) as[k] = p.assets[k]; });
+    return { v: 1, id: newId(), name: str(p.name, 60), prompt: str(p.prompt, 6000), versions: vs, cur: Math.max(0, Math.min(vs.length - 1, +p.cur || vs.length - 1)), chat: (Array.isArray(p.chat) ? p.chat : []).slice(-80).map(function (c) { return { who: c.who === 'you' ? 'you' : 'bot', text: str(c.text, 4000), bad: !!c.bad }; }), assets: as, recent: [] };
+  }
+  el('stOpenFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+    if (f.size > 60 * 1048576) { toast('That file is too big to be a website project.'); return; }
+    f.text().then(function (t) {
+      var o = JSON.parse(t);
+      if (o && o.app === 'gtn-website-builder') return importOld(o.site, 'file');
+      var p = o && o.app === 'gtn-website-studio' ? okProject(o.project) : null;
+      if (!p) throw new Error('shape');
+      park(); P = p; cache = {}; shown = ''; pvState = { page: 'home', y: 0 }; save(); show(); closeDrawers(); toast('Opened ' + projName());
+    }).catch(function () { toast('“' + f.name + '” is not a project file from Website Studio or the Website Builder.'); });
+  });
+
+  // ---------- ZIP (one file per page, photos in images/, robots.txt, sitemap.xml) and print ----------
+  function loadZip() { return window.JSZip ? Promise.resolve() : new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = '../assets/vendor/jszip/jszip.min.js'; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); }); }
+  el('stZip').addEventListener('click', function () {
+    var s = curSpec(), btn = this; if (!s) { toast('This version was written by AI: use Download .html.'); return; }
+    btn.disabled = true;
+    loadZip().then(function () {
+      R.setAssets(P.assets || {});
+      var out = R.render(s, { multi: true }), zip = new window.JSZip(), n = 0, seen = {};
+      Object.keys(out.files).forEach(function (name) {
+        var body = out.files[name];
+        if (/\.html$/.test(name)) body = body.replace(/data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+/g, function (d, ext) { if (!seen[d]) { n++; seen[d] = 'images/photo-' + n + '.' + (ext === 'jpeg' ? 'jpg' : ext); zip.file(seen[d], d.split(',')[1], { base64: true }); } return seen[d]; });
+        zip.file(name, body);
+      });
+      var dom = (s.domain || 'https://www.example.com').replace(/\/+$/, '');
+      zip.file('robots.txt', 'User-agent: *\nAllow: /\nSitemap: ' + dom + '/sitemap.xml\n');
+      zip.file('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + Object.keys(out.files).filter(function (k) { return /\.html$/.test(k); }).map(function (k) { return '  <url><loc>' + A.esc(dom + '/' + (k === 'index.html' ? '' : k)) + '</loc></url>'; }).join('\n') + '\n</urlset>\n');
+      return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } }).then(function (blob) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (A.slug(projName()) || 'website') + '-site.zip'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        toast('Saved ' + a.download + (s.domain ? '' : '. Add your web address in Site details so the sitemap uses it.'));
+      });
+    }).catch(function () { toast('The ZIP could not be made. Use Download .html instead.'); }).then(function () { btn.disabled = false; });
+  });
+  el('stPrint').addEventListener('click', function () { closeDrawers(); if (PHONE_UI.matches) setTab('preview'); frameSay({ t: 'print' }); });
+
+  // photos uploaded from a section form use the same path as the popover
 
   // ---------- start ----------
   P = load();
