@@ -18,16 +18,14 @@
     <option value="uk">United Kingdom, price cap</option>
     <option value="inD">India, Delhi residential slabs</option>
     <option value="bd">Bangladesh, residential slabs</option>
-    <option value="pkU">Pakistan, residential unprotected</option>
-    <option value="pkP">Pakistan, residential protected</option>
-    <option value="pkL">Pakistan, lifeline</option>
+    <option value="pkU">Pakistan, residential slabs</option>
   </select></div>
   <div><label for="ebMode">How you are charged</label><select id="ebMode"><option value="flat">One flat rate per unit</option><option value="slab">Slab rates (price changes with usage)</option></select></div>
   <div><label for="ebUnits">Units used (kWh)</label><input type="number" id="ebUnits" min="0" step="any" value="300" inputmode="decimal"></div>
   <div><label for="ebCurr">Currency</label><select id="ebCurr"></select></div>
   <div id="ebCurrOBox" hidden><label for="ebCurrO">Your currency symbol</label><input type="text" id="ebCurrO" maxlength="6" placeholder="e.g. KES"></div>
 </div>
-<p class="eb-note" id="ebPkNote" hidden></p>
+<p class="eb-note" id="ebPresetNote" hidden></p>
 <details class="eb-box">
   <summary>Work out units from meter readings</summary>
   <div class="fields" style="margin-bottom:0">
@@ -75,7 +73,7 @@
 <script>
 (function () {
   // ---- currency picker (guessed from the browser's region on a first visit) ----
-  var CUR = [['', 'No symbol'], ['$', 'US dollar ($)'], ['€', 'Euro (€)'], ['£', 'British pound (£)'], ['₹', 'Indian rupee (₹)'], ['Rs', 'Pakistani rupee (Rs)'], ['৳', 'Bangladeshi taka (৳)'], ['₦', 'Nigerian naira (₦)'], ['KSh', 'Kenyan shilling (KSh)'], ['R', 'South African rand (R)'], ['AED', 'UAE dirham (AED)'], ['SAR', 'Saudi riyal (SAR)'], ['₱', 'Philippine peso (₱)'], ['Rp', 'Indonesian rupiah (Rp)'], ['RM', 'Malaysian ringgit (RM)'], ['R$', 'Brazilian real (R$)'], ['C$', 'Canadian dollar (C$)'], ['A$', 'Australian dollar (A$)'], ['¥', 'Yen / yuan (¥)'], ['₺', 'Turkish lira (₺)'], ['E£', 'Egyptian pound (E£)'], ['other', 'Other…']];
+  var CUR = [['', 'No symbol'], ['$', 'US dollar ($)'], ['€', 'Euro (€)'], ['£', 'British pound (£)'], ['¥', 'Yen / yuan (¥)'], ['A$', 'Australian dollar (A$)'], ['C$', 'Canadian dollar (C$)'], ['₹', 'Indian rupee (₹)'], ['R$', 'Brazilian real (R$)'], ['R', 'South African rand (R)'], ['₺', 'Turkish lira (₺)'], ['AED', 'UAE dirham (AED)'], ['SAR', 'Saudi riyal (SAR)'], ['Rp', 'Indonesian rupiah (Rp)'], ['RM', 'Malaysian ringgit (RM)'], ['₱', 'Philippine peso (₱)'], ['₦', 'Nigerian naira (₦)'], ['KSh', 'Kenyan shilling (KSh)'], ['E£', 'Egyptian pound (E£)'], ['Rs', 'Pakistani rupee (Rs)'], ['৳', 'Bangladeshi taka (৳)'], ['other', 'Other…']];
   var REG = { US: '$', GB: '£', IN: '₹', PK: 'Rs', BD: '৳', NG: '₦', KE: 'KSh', ZA: 'R', AE: 'AED', SA: 'SAR', PH: '₱', ID: 'Rp', MY: 'RM', BR: 'R$', CA: 'C$', AU: 'A$', JP: '¥', CN: '¥', TR: '₺', EG: 'E£' };
   'AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK'.split(' ').forEach(function (c) { REG[c] = '€'; });
   $('ebCurr').innerHTML = CUR.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + '</option>'; }).join('');
@@ -88,14 +86,12 @@
     uk: { mode: 'flat', cur: '£', rate: 0.245, tax: 0, duty: 0, fixed: 18.3, fee: 0, note: 'Ofgem price cap for October–December 2024: 24.50p per kWh and a 60.99p daily standing charge (about £18.30 for 30 days), both already including 5% VAT. The cap changes every 3 months, so edit the numbers.' },
     inD: { mode: 'slab', method: 'prog', cur: '₹', rows: [[200, 3], [400, 4.5], [800, 6.5], [1200, 7], [null, 8]], tax: 0, duty: 5, fixed: 0, fee: 0, note: 'Delhi (DERC) domestic energy rates per unit. Other Indian states have different slabs. Fixed charges depend on your sanctioned load, and subsidies may apply. Edit the table from your bill.' },
     bd: { mode: 'slab', method: 'prog', cur: '৳', rows: [[75, 5.26], [200, 7.2], [300, 7.59], [400, 8.02], [600, 12.67], [null, 14.61]], tax: 5, duty: 0, fixed: 0, fee: 0, note: 'Bangladesh residential rates per unit from March 2024 (not the lifeline rate). Demand charge and meter rent are extra; add them as fixed charges. Edit if rates have changed.' },
-    pkU: { mode: 'slab', method: 'prev1', cur: 'Rs', rows: [[100, 16.48], [200, 22.95], [300, 27.14], [400, 32.03], [500, 35.24], [600, 36.66], [700, 37.80], [null, 42.72]], tax: 18, duty: 1.5, fixed: 0, fee: 35, note: 'NEPRA base rates notified in July 2024, before fuel adjustment (FCA), quarterly adjustment and income tax. Rates change often, so copy the current ones from your bill.' },
-    pkP: { mode: 'slab', method: 'prog', cur: 'Rs', rows: [[100, 7.74], [200, 10.06]], tax: 18, duty: 1.5, fixed: 0, fee: 35, note: 'NEPRA protected rates (homes under 200 units for 6 months), July 2024. Rates change often, so copy the current ones from your bill.' },
-    pkL: { mode: 'slab', method: 'prog', cur: 'Rs', rows: [[50, 3.95], [100, 7.74]], tax: 0, duty: 0, fixed: 0, fee: 0, note: 'NEPRA lifeline rates (up to 100 units, small connections), July 2024. Rates change often, so copy the current ones from your bill.' }
+    pkU: { mode: 'slab', method: 'prev1', cur: 'Rs', rows: [[100, 16.48], [200, 22.95], [300, 27.14], [400, 32.03], [500, 35.24], [600, 36.66], [700, 37.80], [null, 42.72]], tax: 18, duty: 1.5, fixed: 0, fee: 35, note: 'Pakistan residential base rates (NEPRA, July 2024; protected and lifeline homes pay less), before fuel adjustment (FCA), quarterly adjustment and income tax. Rates change often, so copy the current ones from your bill.' }
   };
   var GEN_ROWS = [[100, 0.10], [300, 0.15], [null, 0.20]];
   var METHOD_NOTE = {
     prog: 'Each slab is charged at its own rate. Example with slabs 1–100, 101–200, 201–300: 250 units = 100 at the first rate + 100 at the second + 50 at the third.',
-    prev1: 'Units up to the end of the previous slab all pay the previous slab\'s rate, and only the rest pays the current rate (used in Pakistan for unprotected homes). Example: 250 units = 200 at the 101–200 rate + 50 at the 201–300 rate.',
+    prev1: 'Units up to the end of the previous slab all pay the previous slab\'s rate, and only the rest pays the current rate (used by some utilities). Example: 250 units = 200 at the 101–200 rate + 50 at the 201–300 rate.',
     single: 'Every unit is charged at the rate of the slab your total falls in. Example: 250 units = 250 at the 201–300 rate.'
   };
   var rows = [], STORE = 'gtn-ebill-slabs';
@@ -129,7 +125,7 @@
       $('ebCurr').value = P.cur; if (P.rate != null) $('ebRate').value = P.rate;
       $('ebTax').value = P.tax; $('ebDuty').value = P.duty; $('ebFixed').value = P.fixed; $('ebFlatFee').value = P.fee; $('ebPerUnit').value = 0;
     }
-    $('ebPkNote').hidden = !P; $('ebPkNote').innerHTML = P ? '<b>Rates change, so check them.</b> ' + esc(P.note) : '';
+    $('ebPresetNote').hidden = !P; $('ebPresetNote').innerHTML = P ? '<b>Rates change, so check them.</b> ' + esc(P.note) : '';
     draw();
   }
 

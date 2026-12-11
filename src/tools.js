@@ -687,7 +687,7 @@ module.exports = [
       faq: [
         ['Is this invoice generator free?', 'Yes. It is free with no sign-up, no watermark and no limit on how many invoices you make.'],
         ['Are my invoices uploaded anywhere?', 'No. Everything runs in your browser. Your draft, logo and last invoice number are saved only on this device.'],
-        ['Can I use rupees, euros or pounds?', 'Yes. Choose from 25 common currencies (for example USD, EUR, GBP, PKR, INR, AED, JPY, NGN or BRL), or type your own currency symbol. Symbols such as ₨, ₹, € and £ appear correctly in the PDF.'],
+        ['Can I use rupees, euros or pounds?', 'Yes. Choose from 25 common currencies (for example USD, EUR, GBP, JPY, INR, AED, NGN or BRL), or type your own currency symbol. Symbols such as ₹, €, £ and ₦ appear correctly in the PDF.'],
         ['How are tax and discount calculated?', 'The discount is taken off the subtotal first, then each tax is worked out on the discounted amount. Shipping is added after tax, and any amount paid is subtracted to give the balance due.'],
         ['Is the PDF text real or a picture?', 'Real text. The PDF is small and sharp, and the amounts and names can be searched and copied.'],
         ['Can an invoice have many items?', 'Yes. Long invoices continue onto extra pages, with the table header repeated and page numbers on every page.']
@@ -1028,7 +1028,7 @@ module.exports = [
       steps: ['Pick your grading scale and check the grade points table.', 'Add each semester: list its courses and grades, or type its GPA and credit hours.', 'Read your cumulative CGPA and the semester breakdown.', 'Enter a target CGPA to see the GPA you need in the semesters left.'],
       faq: [
         ['How is CGPA calculated?', 'Each semester GPA is multiplied by its credit hours, the results are added up, and the total is divided by all credit hours. Semesters with more credit hours count more.'],
-        ['Which grade points does the 4.0 scale use?', 'A = 4.00, A- = 3.67, B+ = 3.33, B = 3.00, B- = 2.67, C+ = 2.33, C = 2.00, C- = 1.67, D+ = 1.33, D = 1.00 and F = 0, as used by many universities in Pakistan and the US. You can edit any value.'],
+        ['Which grade points does the 4.0 scale use?', 'A = 4.00, A- = 3.67, B+ = 3.33, B = 3.00, B- = 2.67, C+ = 2.33, C = 2.00, C- = 1.67, D+ = 1.33, D = 1.00 and F = 0, as used by many universities in the US and other countries. You can edit any value.'],
         ['Does it work for the Indian 10-point CBCS system?', 'Yes. Choose the 10-point scale: O = 10, A+ = 9, A = 8, B+ = 7, B = 6, C = 5, P = 4 and F = 0 by default, and change them to match your university.'],
         ['Can I enter a semester GPA instead of every course?', 'Yes. Click Known GPA on a semester and type its GPA and credit hours from your result card.'],
         ['How does the target planner work?', 'It works out the GPA you need over the credit hours left so that your final CGPA reaches the target, and says if the target is already secured or no longer reachable.'],
@@ -1045,7 +1045,7 @@ module.exports = [
       steps: ['Choose CGPA → Percentage or Percentage → CGPA.', 'Pick the formula for your board or university, or enter a custom one.', 'Type your CGPA or percentage.', 'Read the result and the note about that formula.'],
       faq: [
         ['Is there one official formula for every university?', 'No. Each board and university sets its own rule or equivalence table. This tool shows common formulas for a quick estimate; the figure your university gives is the one that counts.'],
-        ['How do I convert a 4.0 CGPA to a percentage?', 'There is no single formula for every university. The simple proportional estimate is CGPA ÷ 4 × 100, so 3.2 becomes 80%. Many universities (for example in Pakistan, Bangladesh or the USA) publish their own equivalence tables, so check yours before using the number on a form.'],
+        ['How do I convert a 4.0 CGPA to a percentage?', 'There is no single formula for every university. The simple proportional estimate is CGPA ÷ 4 × 100, so 3.2 becomes 80%. Many universities (for example in the USA, Nigeria, Bangladesh or Pakistan) publish their own equivalence tables, so check yours before using the number on a form.'],
         ['What is the CBSE formula?', 'Multiply the CGPA by 9.5. CBSE gave this for its CGPA grades, so 8.4 becomes 79.8%.'],
         ['What are the VTU, GTU and Mumbai University formulas?', 'The commonly quoted VTU (and MAKAUT) formula is (CGPA − 0.75) × 10, GTU uses (CGPA − 0.5) × 10, and Mumbai University 7.1 × CGPA + 11. Rules can differ by scheme and year, so confirm yours.'],
         ['Can I use my own university formula?', 'Yes. Choose Custom and enter the multiplier, the offset and the highest CGPA on your scale.']
@@ -1055,14 +1055,14 @@ module.exports = [
   {
       slug: 'marks-percentage-calculator', cat: 'Study tools', name: 'Marks Percentage Calculator',
       title: 'Marks Percentage Calculator - Total & Subject-Wise with Grade',
-      desc: 'Find your marks percentage from total or subject-wise marks, with letter grades, UK degree classes, Pakistan board grades, Indian divisions or your own grade cut-offs.',
+      desc: 'Find your marks percentage from total or subject-wise marks, with letter grades, UK degree classes, Indian divisions, Pakistan board grades or your own grade cut-offs.',
       card: 'Marks to percentage, grade and division.',
       intro: 'Turn your marks into a percentage, overall or subject by subject, and see your grade or division.',
       steps: ['Choose Total marks or Subject-wise.', 'Pick a grade or division scheme.', 'Enter marks obtained and total marks.', 'Read your percentage and grade.'],
       faq: [
-        ['How do I calculate marks percentage?', 'Divide the marks you got by the total marks and multiply by 100. For example, 912 out of 1100 is 912 ÷ 1100 × 100 = 82.91%.'],
-        ['What are the Pakistan board grades?', 'A1 for 80% or more, A for 70%, B for 60%, C for 50%, D for 40% and E for 33%. Below 33% is a fail.'],
+        ['How do I calculate marks percentage?', 'Divide the marks you got by the total marks and multiply by 100. For example, 456 out of 600 is 456 ÷ 600 × 100 = 76%.'],
         ['What are the Indian divisions?', 'First Division for 60% or more, Second Division for 45% and Third Division for 33%. Below 33% is a fail.'],
+        ['What are the Pakistan board grades?', 'A1 for 80% or more, A for 70%, B for 60%, C for 50%, D for 40% and E for 33%. Below 33% is a fail.'],
         ['Can I use my own grade cut-offs?', 'Yes. Choose Custom grades and set each grade name and lowest percentage. They are saved for next time.'],
         ['Is the overall percentage the average of subject percentages?', 'No. It is total marks obtained divided by total marks, which is what result cards use. Subjects with more marks count more.']
       ],
@@ -1215,8 +1215,8 @@ module.exports = [
   },
   {
       slug: 'currency-converter', cat: 'Finance calculators', name: 'Currency Converter',
-      title: 'Currency Converter - USD, EUR, PKR, INR, AED & 170+ Rates',
-      desc: 'Convert 170+ currencies, including PKR, INR, AED, SAR and Bitcoin, with daily mid-market rates, a rate history chart and offline use.',
+      title: 'Currency Converter - USD, EUR, GBP, JPY, INR & 170+ Rates',
+      desc: 'Convert 170+ currencies, including USD, EUR, GBP, JPY, INR and Bitcoin, with daily mid-market rates, a rate history chart and offline use.',
       card: 'Convert 170+ currencies with daily rates and charts.',
       intro: 'Type an amount to convert it instantly between more than 170 currencies, see the rate history for any pair and compare several currencies at once.',
       steps: ['Pick the currency you have in From and the one you want in To. Search by code, name or country.', 'Type the amount. You can also type in the To box to work backwards.', 'Check the rate history chart, or add more currencies to see the same amount in each.'],
@@ -1225,7 +1225,7 @@ module.exports = [
         ['Are these live market rates?', 'No. They are reference rates published about once a day. The page checks for new rates every 10 minutes while it is open, but the rates themselves change once a day.'],
         ['Why does my bank give a different rate?', 'Banks, exchange companies and card providers add a margin to the mid-market rate, and some charge fees. Use this converter to see how big their margin is.'],
         ['Does it work offline?', 'Yes. The last rates you downloaded are saved on your device and used when you are offline, with a clear note showing their date.'],
-        ['Is Pakistani rupee (PKR) included?', 'Yes. PKR, INR, AED, SAR, BDT and about 160 other currencies are included, plus Bitcoin, Ethereum and gold. You can also add your own rate for a currency that is missing.']
+        ['Which currencies are included?', 'More than 170, from USD, EUR, GBP, JPY and CNY to INR, MXN, BRL, AED, NGN, KES and PKR, plus Bitcoin, Ethereum and gold. You can also add your own rate for a currency that is missing.']
       ],
       icon: '<circle cx="8" cy="8" r="5"/><path d="M16.5 11a5 5 0 1 1-5.5 5.5M8 6v4M6.5 7h2.2a1 1 0 0 1 0 2H7"/><path d="M14 3l3 3-3 3M17 6h-4"/>'
   },
@@ -2175,7 +2175,7 @@ module.exports = [
       faq: [
     [
       'Which countries are included?',
-      'Presets cover United States federal tax (single and married joint, 2026), the United Kingdom (2026-27), Canada federal (2026), Australia (2026-27), India new regime (FY 2026-27), Pakistan salaried (tax years 2026 and 2027) and the UAE. Any other country works with Custom slabs.'
+      'Presets cover United States federal tax (single and married joint, 2026), the United Kingdom (2026-27), Canada federal (2026), Australia (2026-27), India new regime (FY 2026-27), Pakistan salaried (tax year 2027) and the UAE. Any other country works with Custom slabs.'
     ],
     [ 'How do tax slabs work?', 'Each slab taxes only the part of your income that falls inside it. Moving into a higher slab does not raise the tax on the income below it.' ],
     [
@@ -2646,13 +2646,13 @@ module.exports = [
     title: 'Speech to Text Online - Free Voice Typing, 90+ Languages',
     desc: 'Type with your voice in English, Spanish, French, Arabic, Hindi, Chinese, Japanese and 90+ languages. Live transcript, punctuation, copy and save as TXT.',
     card: 'Type with your voice in 90+ languages.',
-    intro: 'Speak and watch your words appear as text. Choose from over 90 languages and accents, including English, Urdu, Hindi, Arabic, Spanish, French, Chinese and Bengali. Add punctuation, edit the text, then copy it or save it as a TXT file.',
+    intro: 'Speak and watch your words appear as text. Choose from over 90 languages and accents, including English, Spanish, French, Arabic, Hindi, Chinese, Bengali and Urdu. Add punctuation, edit the text, then copy it or save it as a TXT file.',
     steps: ['Choose the language you will speak.', 'Press Start dictation and allow the microphone.', 'Speak clearly; your words appear in the box. Add punctuation with your voice (English) or the buttons.', 'Press Stop, edit if needed, then Copy text or Download .txt.'],
     faq: [
       ['Which browsers does it work in?', 'Chrome and Edge on computers and Android phones, and Safari on Mac, iPhone and iPad. Firefox does not support speech recognition yet.'],
       ['Which languages can I use?', 'More than 90 languages and regional accents, including English, Spanish, French, German, Portuguese, Arabic, Urdu, Hindi, Bengali, Chinese, Japanese, Russian, Indonesian and Turkish. The list starts with your browser\'s language.'],
       ['Is my voice sent anywhere?', 'Your browser\'s speech service turns speech into text: Chrome uses Google, Edge uses Microsoft and Safari uses Apple, so an internet connection is needed. This website does not receive or store your voice or text.'],
-      ['How do I add commas and full stops?', 'In English, say "comma", "full stop" or "period", "question mark", "new line" or "new paragraph". In any language you can tap the punctuation buttons, including ۔ ، ؟ for Urdu and । for Hindi.'],
+      ['How do I add commas and full stops?', 'In English, say "comma", "full stop" or "period", "question mark", "new line" or "new paragraph". In any language you can tap the punctuation buttons, including ، ؟ for Arabic and । for Hindi.'],
       ['Why does it stop by itself?', 'Browsers end listening after a pause. The tool starts listening again automatically until you press Stop, or stops after a long silence.'],
       ['Can I edit the text?', 'Yes. The text box is a normal text area: click anywhere to fix words while you dictate or afterwards.']
     ],
@@ -2668,7 +2668,7 @@ module.exports = [
       faq: [
         ['Are the preset rates up to date?', 'Presets are examples with the date they were published. Electricity prices change often, so copy the current rates from your bill or your supplier and edit them.'],
         ['What is a slab or tiered rate?', 'With slabs the price per unit changes with how much you use, for example the first 100 units at one price and the next 100 at a higher price.'],
-        ['What is the "one previous slab benefit"?', 'Units up to the end of the previous slab all pay that slab\'s rate, and only the rest pays the current rate. Some utilities, for example in Pakistan, bill this way.'],
+        ['What is the "one previous slab benefit"?', 'Units up to the end of the previous slab all pay that slab\'s rate, and only the rest pays the current rate. Some utilities bill this way.'],
         ['Why is my real bill different?', 'Bills can include fuel or price adjustments, meter rent, subsidies, late fees and rounding. Add known extras in the charges and tax fields.'],
         ['Where do I find my units?', 'Your bill shows the units consumed, or subtract the previous meter reading from the current one using the meter readings box.']
       ],
@@ -2683,7 +2683,7 @@ module.exports = [
       steps: ['Choose the shape, or "I already know the area" to convert units.', 'Pick the length unit and type the measurements.', 'Choose the unit you want for the answer.', 'See the area in every unit in the table below.'],
       faq: [
         ['How do I measure an irregular four-sided plot?', 'Measure all four sides and one diagonal between opposite corners. The plot is split into two triangles for an exact area. Without the diagonal you get an estimate.'],
-        ['How big is a marla or kanal?', 'A marla is usually 225 or 272.25 square feet depending on the region, and 1 kanal is 20 marla. Pick the size used where you are.'],
+        ['How big are a bigha, marla or kanal?', 'These South Asian units vary by region. A bigha varies the most, so type your local size (the tool starts at 14,400 sq ft). A marla is usually 225 or 272.25 square feet, and 1 kanal is 20 marla. Pick the sizes used where you are.'],
         ['How big is a bigha?', 'It differs a lot between regions, so type the size used locally. 14,400 square feet is common in Bangladesh, West Bengal and Assam.'],
         ['How many square feet are in an acre?', '43,560 square feet, which is about 4,047 m² or 0.405 hectares.'],
         ['Is this good enough for legal documents?', 'It is for planning. For buying, selling or registering land, use an official survey.']

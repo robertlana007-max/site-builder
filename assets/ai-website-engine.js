@@ -856,7 +856,7 @@
     });
     return best || 'business';
   }
-  function fmtDate(d, lang) { try { return d.toLocaleDateString(lang === 'ur' ? 'ur-PK' : lang === 'ar' ? 'ar' : lang === 'hi' ? 'hi-IN' : lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d.toDateString(); } }
+  function fmtDate(d, lang) { try { return d.toLocaleDateString(lang === 'ur' ? 'ur' : lang === 'ar' ? 'ar' : lang === 'hi' ? 'hi-IN' : lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d.toDateString(); } }
   var MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   function findDate(text) {
     var m, d = null, raw = '';
@@ -935,6 +935,14 @@
     if (/^\d/.test(p) && !/[^\d.,\s]/.test(p.replace(/\s?(?:\/|per).*/, ''))) return (cur || '$') + p;
     return p.replace(/\s+/g, ' ');
   }
+  function localeCur(loc) {
+    try {
+      loc = loc || (typeof navigator !== 'undefined' && (navigator.languages && navigator.languages[0] || navigator.language)) || '';
+      if (!loc) return '';
+      var reg = typeof Intl !== 'undefined' && Intl.Locale ? new Intl.Locale(loc).maximize().region : (/[-_]([A-Z]{2})\b/.exec(loc) || [])[1];
+      return reg && CC_CUR[reg] || '';
+    } catch (e) { return ''; }
+  }
   function curFrom(text, cc) {
     var m = /(US\$|CA\$|A\$|R\$|MX\$|€|£|¥|₹|₦|₱|₺|৳|\bRs\.?(?=\s?\d)|\bPKR\b|\bINR\b|\bAED\b|\bSAR\b|\bQAR\b|\bKWD\b|\bRp(?=\s?\d)|\bRM(?=\s?\d)|\bKES\b|\bNGN\b|\bZAR\b|\bEGP\b|\bMAD\b|\bBDT\b|\bLKR\b|\bNPR\b|\bEUR\b|\bGBP\b|\bUSD\b|\$)/.exec(text);
     if (m) { var c = m[1].replace('.', ''); return { EUR: '€', GBP: '£', USD: '$', INR: '₹', NGN: '₦', BDT: '৳' }[c] || c; }
@@ -1010,7 +1018,8 @@
     if (spec.country && spec.city === spec.country) spec.city = '';
 
     // currency and items
-    spec.currency = curFrom(text, spec.cc) || '$';
+    // no currency or place in the prompt: the visitor's own locale (Intl), else US dollars
+    spec.currency = curFrom(text, spec.cc) || (spec.cc ? '' : localeCur(opts.locale)) || '$';
     spec.items = parseItems(text, spec.currency);
 
     // name
