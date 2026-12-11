@@ -1682,8 +1682,8 @@
     }
     return r;
   };
-  var R = { render: renderSite, derive: derive, signature: signature, signatureOf: signatureOf, newDesign: newDesign, designCount: designCount, designSeed: designSeed, palette: palette, siteOf: siteOf, autoSite: autoSite, ops: OPS, legalDoc: legalDoc, legalInfo: legalInfo,
+  var API2 = { render: renderSite, derive: derive, signature: signature, signatureOf: signatureOf, newDesign: newDesign, designCount: designCount, designSeed: designSeed, palette: palette, siteOf: siteOf, autoSite: autoSite, ops: OPS, legalDoc: legalDoc, legalInfo: legalInfo,
     STY: STY, STY_ORDER: STY_ORDER, PHOTOS: PHOTOS, phUrl: phUrl, EMB: EMB, setFont: function (k, dataUrl) { FONT_DATA[k] = dataUrl; }, setAssets: function (a) { ASSETS = a || {}; }, okToHex: okToHex, hexToOk: hexToOk, contrast: contrast, styleFromText: styleFromText, isShop: function (spec) { return isShop(typeOf(spec)); } };
-  A.R = R; G.AISiteR = R;
-  if (typeof module === 'object' && module.exports) module.exports = R;
+  A.R = API2; G.AISiteR = API2;
+  if (typeof module === 'object' && module.exports) module.exports = API2;
 })(typeof window !== 'undefined' ? window : globalThis);
