@@ -71,6 +71,29 @@
       blank: function (v) { return v === '' || v === '[]' || v === '{}'; } };
   }
   var SPECIAL = {
+    // Website Studio: the open project, the list of saved sites and every saved site (gtn-ai-website-generator-p-<id>),
+    // plus the studio theme, as one JSON object. The visitor's own AI key (…-key) is never synced.
+    'ai-website-generator': function () {
+      var P = 'gtn-ai-website-generator', EXTRA = ['gtn-studio-theme'];
+      function mine() {
+        var out = [], i, k;
+        try { for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i); if (k && (k === P || k.indexOf(P + '-') === 0 || EXTRA.indexOf(k) >= 0) && k !== P + '-key') out.push(k); } } catch (e) {}
+        return out.sort();
+      }
+      var known = mine(); if (known.indexOf(P) < 0) known.push(P);
+      return { id: 'ls.' + P + '*', keys: known, dbs: [], pre: true,
+        read: function () {
+          var o = {}, n = 0; mine().forEach(function (k) { var v = lget(k); if (v != null) { o[k] = v; n++; } });
+          return Promise.resolve(n ? JSON.stringify(o) : null);
+        },
+        write: function (v) {
+          var o = v ? JSON.parse(v) : {};
+          mine().forEach(function (k) { if (!(k in o)) lput(k, null); });
+          Object.keys(o).forEach(function (k) { if ((k === P || k.indexOf(P + '-') === 0 || EXTRA.indexOf(k) >= 0) && k !== P + '-key') lput(k, o[k]); });
+          return Promise.resolve();
+        },
+        blank: function (v) { return !v || v === '{}'; } };
+    },
     // Flashcards: localStorage, or IndexedDB ("db" in gtn-flashcards) with a small pointer in localStorage once decks are big
     'flashcards': function () {
       var u = lsUnit('gtn-flashcards'), K = 'gtn-flashcards', BIG = 1500000;
