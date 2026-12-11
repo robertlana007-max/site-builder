@@ -135,6 +135,17 @@
     });
     if (!ul.children.length) ul.innerHTML = '<li><span class="note">No saved websites yet.</span></li>';
   }
+  // the home screen lists saved websites, since no project is open there
+  function paintMine() {
+    var l = sites().filter(function (x) { return !P || x.id !== P.id; }).slice(0, 8), ul = el('stMineList'); ul.textContent = '';
+    el('stMine').hidden = !l.length;
+    l.forEach(function (x) {
+      var li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.className = 'nm';
+      b.innerHTML = '<b>' + A.esc(x.name || 'My website') + '</b><small>Saved ' + new Date(x.at).toLocaleDateString() + '</small>';
+      b.addEventListener('click', function () { if (P) openSite(x.id); else { var o = jget(PKEY + x.id); if (!o) return; P = o; lsDel(PKEY + x.id); cache = {}; shown = ''; save(); show(); } });
+      li.appendChild(b); ul.appendChild(li);
+    });
+  }
   function addVersion(v) {
     v.at = Date.now();
     P.versions = P.versions.slice(0, P.cur + 1); P.versions.push(v);
@@ -247,7 +258,7 @@
   }
   function withEditor(html) {
     var boot = '<script>(' + EDITOR.toString() + ')(' + JSON.stringify({ on: editOn, page: pvState.page, y: pvState.y }) + ');<\/script>';
-    return html.replace(/<\/body>\s*<\/html>\s*$/i, boot + '</body></html>');
+    return html.replace(/(<\/body>\s*<\/html>\s*)$/i, function (m) { return boot + m; });
   }
   var shown = '';
   function preview(html, keep) { if (html === shown) return; shown = html; if (!keep) frame.srcdoc = curSpec() ? withEditor(html) : html; fit(); }
@@ -305,7 +316,7 @@
   }
   function home() {
     P = null; cache = {}; shown = ''; frame.srcdoc = ''; work.hidden = true; start.hidden = false; el('stTools').hidden = true; el('stProj').hidden = true; el('stTabs').hidden = true;
-    root.removeAttribute('data-tab'); closeDrawers(); prompt.value = ''; say(''); document.title = 'Website Studio · GetToolNest'; prompt.focus();
+    root.removeAttribute('data-tab'); closeDrawers(); prompt.value = ''; say(''); document.title = 'Website Studio · GetToolNest'; paintMine(); prompt.focus();
   }
   el('aiwUndo').addEventListener('click', function () { if (P && P.cur > 0) { P.cur--; save(); show(); } });
   el('aiwRedo').addEventListener('click', function () { if (P && P.cur < P.versions.length - 1) { P.cur++; save(); show(); } });
@@ -529,7 +540,7 @@
     if (!w) toast('Your browser blocked the new tab. Allow pop-ups for this site, or use Download.');
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   });
-  el('aiwNew').addEventListener('click', function () { park(); home(); });
+  el('aiwNew').addEventListener('click', function () { park(); lsDel(KEY); home(); });
 
   // ---------- AI key ----------
   function paintKey() {
@@ -1239,7 +1250,7 @@
     blocks.forEach(function (b) {
       var k = { hero: 'hero', about: 'about', services: /^(menu|services|products|catalog)$/.test(main) ? main : 'services', gallery: 'gallery', testimonials: 'testimonials', faq: 'faq', hours: 'hours', map: 'contact', contact: 'contact' }[b.type];
       if (!k) return; if (secs.indexOf(k) < 0) secs.push(k);
-      if (b.type === 'hero') { if (str(b.h, 200)) spec.over.heroTitle = str(b.h, 200); if (str(b.sub, 600)) spec.over.heroSub = str(b.sub, 600); if (str(b.btn, 60)) spec.over.cta = str(b.btn, 60); var l = str(b.link, 300); if (spec.over.cta && /^(https:\/\/|mailto:|tel:)/i.test(l)) spec.linkEdits.push([spec.over.cta, l]); pic(b, 'img', 'hero-0'); }
+      if (b.type === 'hero') { if (str(b.h, 200)) spec.over.heroTitle = str(b.h, 200); if (str(b.sub, 600)) spec.over.heroSub = str(b.sub, 600); if (str(b.btn, 60)) spec.over.cta = str(b.btn, 60); var l = str(b.link, 300); if (spec.over.cta && /^(https:\/\/|mailto:|tel:)/i.test(l)) spec.linkEdits.push([spec.over.cta, l]); pic(b, 'img', 'hero-0'); if (okImg(b.img)) { spec.hero = 'split'; spec.heroUser = true; } }
       if (b.type === 'about') { if (str(b.text, 3000)) spec.over.about = str(b.text, 3000).replace(/\s*\n\s*/g, ' '); pic(b, 'img', 'ab-0'); }
       if (b.type === 'services') { var it = (Array.isArray(b.items) ? b.items : []).filter(function (x) { return x && str(x.n, 200); }).slice(0, 60).map(function (x) { return { n: str(x.n, 200), p: str(x.p, 60), d: str(x.d, 600) }; }); if (it.length) spec.items = it; if (str(b.intro, 10)) notes.push('the services intro text'); }
       if (b.type === 'gallery') { var cap = []; (Array.isArray(b.imgs) ? b.imgs : []).slice(0, 12).forEach(function (x) { if (!x || !okImg(x.img)) return; pic(x, 'img', 'g-' + gi); cap.push(str(x.imgAlt, 200)); gi++; }); if (cap.some(Boolean)) spec.fields.gallery = cap; }
@@ -1351,6 +1362,8 @@
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     if (pt.trim()) { prompt.value = pt; autoGrow(prompt); build(); }
   }
-  if (!P) { setTimeout(function () { prompt.focus(); }, 50); }
+  if (/^#scratch$/.test(location.hash || '')) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} if (P) { park(); home(); } el('stScratchBtn').click(); }
+  else if (!P) { setTimeout(function () { prompt.focus(); }, 50); }
+  if (!P) paintMine();
   fit();
 })();
