@@ -981,7 +981,7 @@
 
     // contact details
     var em = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.exec(text); if (em) spec.email = em[0];
-    var phoneRx = /(?:\+|00)?\d[\d\s().-]{6,18}\d/g, pm, phones = [];
+    var phoneRx = /(?:\+|00|\()?\d[\d\s().-]{6,18}\d/g, pm, phones = [];
     while ((pm = phoneRx.exec(text))) {
       var raw = pm[0].trim(), digits = raw.replace(/\D/g, ''), before = text.slice(Math.max(0, pm.index - 6), pm.index);
       if (digits.length < 7 || digits.length > 15) continue;
