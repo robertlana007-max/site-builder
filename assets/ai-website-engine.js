@@ -1128,7 +1128,7 @@
     var m, cand;
     var NAME_END = '(?=\\s*(?:[,.;!?\\n(]|\\s(?:in|at|located|based|which|that|who|with|and|for|serving|selling|ke|ki|ka|hai|mein|se|en|à|para|pour|website|site|page|web|−|-)\\b|$))';
     var pats = [
-      /["“'‘«]([^"”'’»\n]{2,40})["”'’»]/,
+      /(?:^|[^\p{L}\p{N}])["“'‘«]([^"”'’»\n]{2,40})["”'’»](?![\p{L}\p{N}])/u,
       new RegExp('\\b(?:called|named|name is|name of|named as|name:|brand(?: name)? is|business is|company is|shop is|store is|it\'s called|it is called|llamad[oa]|se llama|nombre es|nommée?|appelée?|s\'appelle|naam(?: hai| he)?|نام)\\s+(.{2,40}?)' + NAME_END, 'iu'),
       /(?:^|\s)([\p{L}][\p{L}'’&. ]{1,40}?)\s+(?:naam|name)\s+(?:ki|ka|ke|hai|he|se)\b/iu
     ];
