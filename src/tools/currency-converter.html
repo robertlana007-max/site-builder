@@ -127,7 +127,7 @@ details.cc-more summary { cursor: pointer; font-weight: 600; }
   // The first visit starts from USD to the visitor's own currency (or EUR for US visitors and unknown places).
   function localCur() {
     var EU = 'AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK'.split(' '), M = { GB: 'GBP', PK: 'PKR', IN: 'INR', AE: 'AED', SA: 'SAR', CA: 'CAD', AU: 'AUD', JP: 'JPY', CN: 'CNY', CH: 'CHF', BD: 'BDT', NG: 'NGN', ZA: 'ZAR', KE: 'KES', EG: 'EGP', TR: 'TRY', BR: 'BRL', MX: 'MXN', SG: 'SGD', MY: 'MYR', ID: 'IDR', PH: 'PHP', NZ: 'NZD', KR: 'KRW', RU: 'RUB', SE: 'SEK', NO: 'NOK', DK: 'DKK', PL: 'PLN', CZ: 'CZK', HU: 'HUF', RO: 'RON', UA: 'UAH', QA: 'QAR', KW: 'KWD', OM: 'OMR', BH: 'BHD', JO: 'JOD', MA: 'MAD', DZ: 'DZD', TN: 'TND', GH: 'GHS', ET: 'ETB', TZ: 'TZS', UG: 'UGX', HK: 'HKD', TW: 'TWD', TH: 'THB', VN: 'VND', LK: 'LKR', NP: 'NPR', IL: 'ILS', AR: 'ARS', CO: 'COP', CL: 'CLP', PE: 'PEN', IR: 'IRR', IQ: 'IQD', AF: 'AFN', KZ: 'KZT', UZ: 'UZS' };
-    try { var r = new Intl.Locale(navigator.language).maximize().region; return EU.indexOf(r) >= 0 ? 'EUR' : M[r] || 'EUR'; } catch (e) { return 'EUR'; }
+    try { var r = (window.GTNRegion && GTNRegion.country) || new Intl.Locale(navigator.language).maximize().region; return EU.indexOf(r) >= 0 ? 'EUR' : M[r] || 'EUR'; } catch (e) { return 'EUR'; }
   }
   var FLAGCC = { EUR: 'EU', XAF: 'CM', XOF: 'SN', XCD: 'AG', XPF: 'PF', ANG: 'CW', XCG: 'CW', KID: 'KI', TVD: 'TV', FOK: 'FO' };
   var WORDS = { EUR: 'eurozone europe germany france italy spain netherlands belgium austria ireland portugal greece finland slovakia slovenia estonia latvia lithuania luxembourg malta cyprus croatia bulgaria', USD: 'united states america usa us ecuador el salvador panama dollar', GBP: 'united kingdom uk england britain scotland wales pound sterling', XOF: 'west africa senegal ivory coast cote d ivoire mali burkina faso niger togo benin guinea-bissau cfa', XAF: 'central africa cameroon gabon chad congo equatorial guinea central african republic cfa', XCD: 'east caribbean antigua dominica grenada saint lucia st kitts st vincent', AED: 'uae emirates dubai abu dhabi dirham', SAR: 'saudi arabia ksa riyal', PKR: 'pakistan rupee rupees', INR: 'india rupee', BDT: 'bangladesh taka', CHF: 'switzerland swiss franc liechtenstein', AUD: 'australia', NZD: 'new zealand', XAU: 'gold metal', XAG: 'silver metal', BTC: 'crypto bitcoin', ETH: 'crypto ether', USDT: 'crypto stablecoin', USDC: 'crypto stablecoin' };
@@ -145,7 +145,16 @@ details.cc-more summary { cursor: pointer; font-weight: 600; }
   if (!(data && data.fiat && data.fiat.USD)) data = null;
   var manual = load(KM, {});
   var st = load(KS, {});
-  var state = { amt: st.amt != null ? String(st.amt) : '1000', from: st.from || 'USD', to: st.to || localCur(), multi: Array.isArray(st.multi) ? st.multi : ['EUR', 'GBP', 'JPY', 'CNY', 'INR'], range: [7, 30, 90, 365].indexOf(st.range) >= 0 ? st.range : 30, manBase: st.manBase || 'USD' };
+  // [region] first visit: USD → the visitor's currency (EUR → it in Europe); a dollar or euro visitor starts on USD ⇄ EUR
+  var LOC = (function () { var c = window.GTNRegion && GTNRegion.currency; return c && FIAT.indexOf(c) >= 0 ? c : localCur(); })();
+  var DEF = (function () { var G = window.GTNRegion || {}, eu = G.euro || /^Europe\//.test(G.tz || ''); return LOC === 'USD' ? ['USD', 'EUR'] : LOC === 'EUR' ? ['EUR', 'USD'] : [eu ? 'EUR' : 'USD', LOC]; })();
+  // the visitor's own pairs go first among the quick pairs
+  (function () {
+    var mine = LOC === 'USD' || LOC === 'EUR' ? [] : [[DEF[0], LOC]].concat(['USD', 'EUR', 'GBP'].filter(function (c) { return c !== DEF[0]; }).map(function (c) { return [c, LOC]; }));
+    PAIRS.forEach(function (p) { if ((p[0] === LOC || p[1] === LOC) && !mine.some(function (q) { return q[0] === p[0] && q[1] === p[1]; })) mine.push(p); });
+    PAIRS = mine.concat(PAIRS.filter(function (p) { return mine.indexOf(p) < 0 && !mine.some(function (q) { return q[0] === p[0] && q[1] === p[1]; }); })).slice(0, 14);
+  })();
+  var state = { amt: st.amt != null ? String(st.amt) : '1000', from: st.from || DEF[0], to: st.to || DEF[1], multi: Array.isArray(st.multi) ? st.multi : ['EUR', 'GBP', 'JPY', 'CNY', 'INR'], range: [7, 30, 90, 365].indexOf(st.range) >= 0 ? st.range : 30, manBase: st.manBase || 'USD' };
   var last = 'from', fetchFail = '';
   function persist() { save(KS, state); }
 

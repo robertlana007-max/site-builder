@@ -1079,7 +1079,7 @@
     if (v === 4) return '<div data-filter><label class="srch wide">' + icon('star', 'ic sm') + '<span class="sr">Search questions</span><input type="search" data-q placeholder="' + esc(ctx.lang === 'en' ? 'Search questions…' : '…') + '"></label></div><div class="faq" data-list>' + acc(q) + '</div><p class="empty" hidden>' + esc(ctx.lang === 'en' ? 'No matching questions. Ask us directly.' : '—') + '</p>';
     return '<div class="faq">' + acc(q) + '</div>';
   }
-  function hoursRows(ctx) { var s = ctx.spec, c = ctx.c, W = ctx.W; return s.hours ? [[W.everyday, s.hours, null]] : c.hours.map(function (x) { return [W.days[x[0]] + (x[1] !== x[0] ? ' – ' + W.days[x[1]] : ''), x[2] ? x[2] + ' – ' + x[3] : W.closed, x]; }); }
+  function hoursRows(ctx) { var s = ctx.spec, c = ctx.c, W = ctx.W; if (s.hours && /\n/.test(s.hours)) return s.hours.split(/\n/).filter(function (l) { return l.trim(); }).slice(0, 14).map(function (l) { var m = /^(.*?\S)\s*(?:[:=|]\s+|\s[–—-]\s|\t)(.+)$/.exec(l.trim()); return m ? [m[1], m[2], null] : [l.trim(), '', null]; }); return s.hours ? [[W.everyday, s.hours, null]] : c.hours.map(function (x) { return [W.days[x[0]] + (x[1] !== x[0] ? ' – ' + W.days[x[1]] : ''), x[2] ? x[2] + ' – ' + x[3] : W.closed, x]; }); }
   function hoursHTML(ctx) { var s = ctx.spec, c = ctx.c; var data = s.hours ? '' : ' data-hours="' + esc(JSON.stringify(c.hours)) + '"'; return '<div class="card hrs"' + data + '><p class="open-now" hidden></p><table><tbody>' + hoursRows(ctx).map(function (r0) { return '<tr><th scope="row">' + esc(r0[0]) + '</th><td>' + esc(r0[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>'; }
   function mapEmbed(ctx) {
     var s = ctx.spec, place = [s.address, s.city, s.country].filter(Boolean).join(', ');
@@ -1492,13 +1492,18 @@
       .replace(/ href="#([^"/][^"]*)"/g, function (m, id) { return ids[id] ? ' href="#' + id + '-l2"' : m; });
   }
   // Same spec, same HTML: picture ids restart at every render (versions, downloads and reloads compare equal).
-  function renderSite(spec0, opts) { IMGN = 0; return renderSite0(spec0, opts); }
+  function renderSite(spec0, opts) { IMGN = 0; return altsOf(renderSite0(spec0, opts), spec0 && spec0.alts); }
+  // picture descriptions typed in the studio (alt text); '' marks a picture as decorative
+  function altsOf(h, alts) {
+    if (!alts || typeof alts !== 'object' || !Object.keys(alts).length) return h;
+    return h.replace(/(data-slot="([^"]+)"[^>]*>(?:(?!<img\b|data-slot=)[\s\S]){0,600}<img\b[^>]*?\salt=")([^"]*)(")/g, function (m, a, slot, old, b) { return Object.prototype.hasOwnProperty.call(alts, slot) ? a + esc(String(alts[slot]).slice(0, 200)) + b : m; });
+  }
   function renderSite0(spec0, opts) {
     opts = opts || {};
     var spec = clone(spec0); if (!spec.design) spec.design = {};
     var ctx = makeCtx(spec, opts), c = ctx.c, t = ctx.t;
     var ch = chrome(ctx), nav = navHTML(ctx), ann = annBar(ctx), foot = footerHTML(ctx), css = buildCSS(ctx);
-    var desc = c.heroSub.length > 158 ? c.heroSub.slice(0, 155).replace(/\s+\S*$/, '') + '…' : c.heroSub;
+    var desc = ctx.spec.seoDesc ? String(ctx.spec.seoDesc).slice(0, 300) : c.heroSub.length > 158 ? c.heroSub.slice(0, 155).replace(/\s+\S*$/, '') + '…' : c.heroSub;
     var titleOf = function (pt) { var x = pt ? c.name + ' – ' + pt : c.name + ' – ' + (c.heroTitle !== c.name ? c.heroTitle : t.h[0].replace(/\{name\}/g, c.name)); return x.length > 70 ? x.slice(0, 67).replace(/\s+\S*$/, '') + '…' : x; };
     var wa = spec.whatsapp ? '<a class="wa" href="https://wa.me/' + waNumber(spec.whatsapp, spec.cc) + '?text=' + encodeURIComponent(ctx.W.m.whatsappHello) + '" target="_blank" rel="noopener" aria-label="' + esc(ctx.W.b.wa) + '">' + I.WA_ICON + '</a>' : '';
     var skip = '<a class="skip" href="#main">' + esc(ctx.W.m.skip) + '</a>';

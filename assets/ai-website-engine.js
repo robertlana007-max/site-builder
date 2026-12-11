@@ -937,6 +937,8 @@
   }
   function localeCur(loc) {
     try {
+      var G = typeof window !== 'undefined' && window.GTNStudioRegion;
+      if (!loc && G && G.known && G.cur) return G.cur;
       loc = loc || (typeof navigator !== 'undefined' && (navigator.languages && navigator.languages[0] || navigator.language)) || '';
       if (!loc) return '';
       var reg = typeof Intl !== 'undefined' && Intl.Locale ? new Intl.Locale(loc).maximize().region : (/[-_]([A-Z]{2})\b/.exec(loc) || [])[1];
@@ -1322,6 +1324,13 @@
       return { n: n, p: pr[i] === 0 ? W.m.free : money(pr[i], spec.currency), per: pr[3] && pr[i] ? W.m.perMonth : '', f: feats, hot: i === 1 };
     });
     c.hours = spec.hours ? null : (HOURS[t.id] || HOURS[t.f] || HOURS.def);
+    // lists typed in by hand in the studio's section forms replace the made-up ones
+    var F = spec.fields || {}, pairs = function (a) { return (Array.isArray(a) ? a : []).filter(function (x) { return Array.isArray(x) && String(x[0] || '').trim(); }).slice(0, 60).map(function (x) { return [String(x[0]).slice(0, 3000), String(x[1] == null ? '' : x[1]).slice(0, 3000)]; }); };
+    if (F.faq) c.faq = pairs(F.faq);
+    if (F.reviews) { var rv = pairs(F.reviews); c.reviews = rv.map(function (x) { return x[0]; }); c.reviewers = rv.map(function (x) { return x[1]; }); }
+    if (F.team) c.team = pairs(F.team);
+    if (F.stats) c.stats = pairs(F.stats);
+    if (Array.isArray(F.gallery)) c.gallery = F.gallery.map(function (x) { return String(x || '').slice(0, 200); });
     return c;
   }
 

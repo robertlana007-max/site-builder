@@ -875,3 +875,34 @@
     if (wd) { var w = 0; every(90, function () { w = w >= 250 ? 0 : w + 1 + Math.floor(Math.random() * 3); wd.textContent = Math.min(w, 250); }); }
   });
 })();
+/* [region] The visitor's country, currency, language and time zone, worked out on the device (no network).
+   Tools use it only to pick defaults and examples; every option stays available. Override: Prefs 'region' (e.g. 'PK'). */
+(function () {
+  var Z = 'America/New_York,Chicago,Denver,Phoenix,Los_Angeles,Anchorage,Detroit,Boise,America/Indiana/Indianapolis:US|Pacific/Honolulu:US|America/Toronto,Vancouver,Edmonton,Winnipeg,Halifax,St_Johns,Regina:CA|America/Mexico_City,Monterrey,Tijuana,Cancun,Merida,Chihuahua:MX|America/Sao_Paulo,Fortaleza,Recife,Bahia,Manaus,Belem:BR|America/Argentina/Buenos_Aires,Cordoba,America/Buenos_Aires:AR|America/Bogota:CO|America/Lima:PE|America/Santiago:CL|America/Caracas:VE|America/Guayaquil:EC|America/La_Paz:BO|America/Montevideo:UY|America/Asuncion:PY|America/Guatemala:GT|America/Costa_Rica:CR|America/Panama:PA|America/Santo_Domingo:DO|America/Havana:CU|America/Puerto_Rico:PR|America/Jamaica:JM|America/El_Salvador:SV|America/Tegucigalpa:HN|America/Managua:NI|' +
+    'Europe/London,Belfast:GB|Europe/Dublin:IE|Europe/Paris:FR|Europe/Berlin:DE|Europe/Madrid,Atlantic/Canary,Africa/Ceuta:ES|Europe/Rome:IT|Europe/Lisbon,Atlantic/Azores:PT|Europe/Amsterdam:NL|Europe/Brussels:BE|Europe/Luxembourg:LU|Europe/Zurich:CH|Europe/Vienna:AT|Europe/Stockholm:SE|Europe/Oslo:NO|Europe/Copenhagen:DK|Europe/Helsinki:FI|Europe/Warsaw:PL|Europe/Prague:CZ|Europe/Bratislava:SK|Europe/Budapest:HU|Europe/Bucharest:RO|Europe/Sofia:BG|Europe/Athens:GR|Europe/Istanbul,Asia/Istanbul:TR|Europe/Kyiv,Kiev:UA|Europe/Moscow,Samara,Volgograd,Asia/Yekaterinburg,Asia/Novosibirsk,Asia/Krasnoyarsk,Asia/Irkutsk,Asia/Vladivostok:RU|Europe/Minsk:BY|Europe/Belgrade:RS|Europe/Zagreb:HR|Europe/Ljubljana:SI|Europe/Sarajevo:BA|Europe/Skopje:MK|Europe/Tirane:AL|Europe/Vilnius:LT|Europe/Riga:LV|Europe/Tallinn:EE|Europe/Malta:MT|Asia/Nicosia,Europe/Nicosia:CY|Europe/Chisinau:MD|Atlantic/Reykjavik:IS|' +
+    'Asia/Karachi:PK|Asia/Kolkata,Calcutta:IN|Asia/Dhaka:BD|Asia/Colombo:LK|Asia/Kathmandu,Katmandu:NP|Asia/Thimphu:BT|Indian/Maldives:MV|Asia/Kabul:AF|Asia/Tehran:IR|Asia/Baghdad:IQ|Asia/Dubai:AE|Asia/Riyadh:SA|Asia/Qatar:QA|Asia/Kuwait:KW|Asia/Bahrain:BH|Asia/Muscat:OM|Asia/Aden:YE|Asia/Amman:JO|Asia/Beirut:LB|Asia/Damascus:SY|Asia/Jerusalem,Tel_Aviv:IL|Asia/Gaza,Hebron:PS|Asia/Tashkent,Samarkand:UZ|Asia/Almaty,Qyzylorda,Aqtobe:KZ|Asia/Baku:AZ|Asia/Tbilisi:GE|Asia/Yerevan:AM|Asia/Bishkek:KG|Asia/Dushanbe:TJ|Asia/Ashgabat:TM|' +
+    'Asia/Shanghai,Urumqi,Chongqing,Harbin:CN|Asia/Hong_Kong:HK|Asia/Macau:MO|Asia/Taipei:TW|Asia/Tokyo:JP|Asia/Seoul:KR|Asia/Pyongyang:KP|Asia/Ulaanbaatar:MN|Asia/Singapore:SG|Asia/Kuala_Lumpur,Kuching:MY|Asia/Jakarta,Makassar,Jayapura,Pontianak:ID|Asia/Manila:PH|Asia/Bangkok:TH|Asia/Ho_Chi_Minh,Saigon:VN|Asia/Phnom_Penh:KH|Asia/Vientiane:LA|Asia/Yangon,Rangoon:MM|Asia/Brunei:BN|' +
+    'Australia/Sydney,Melbourne,Brisbane,Perth,Adelaide,Hobart,Darwin,Canberra:AU|Pacific/Auckland:NZ|Pacific/Fiji:FJ|Pacific/Port_Moresby:PG|' +
+    'Africa/Lagos:NG|Africa/Accra:GH|Africa/Abidjan:CI|Africa/Dakar:SN|Africa/Cairo:EG|Africa/Casablanca:MA|Africa/Algiers:DZ|Africa/Tunis:TN|Africa/Tripoli:LY|Africa/Khartoum:SD|Africa/Addis_Ababa:ET|Africa/Nairobi:KE|Africa/Kampala:UG|Africa/Dar_es_Salaam:TZ|Africa/Kigali:RW|Africa/Johannesburg:ZA|Africa/Harare:ZW|Africa/Lusaka:ZM|Africa/Maputo:MZ|Africa/Luanda:AO|Africa/Kinshasa,Lubumbashi:CD|Africa/Douala:CM|Africa/Windhoek:NA|Africa/Gaborone:BW|Indian/Mauritius:MU|Africa/Mogadishu:SO|Africa/Bamako:ML';
+  var EUR = 'AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK'.split(' ');
+  var CUR = 'US:USD,CA:CAD,MX:MXN,BR:BRL,AR:ARS,CO:COP,PE:PEN,CL:CLP,GB:GBP,CH:CHF,SE:SEK,NO:NOK,DK:DKK,PL:PLN,CZ:CZK,HU:HUF,RO:RON,BG:BGN,TR:TRY,UA:UAH,RU:RUB,IS:ISK,RS:RSD,PK:PKR,IN:INR,BD:BDT,LK:LKR,NP:NPR,AF:AFN,IR:IRR,IQ:IQD,AE:AED,SA:SAR,QA:QAR,KW:KWD,BH:BHD,OM:OMR,JO:JOD,LB:LBP,IL:ILS,KZ:KZT,UZ:UZS,AZ:AZN,GE:GEL,CN:CNY,HK:HKD,TW:TWD,JP:JPY,KR:KRW,SG:SGD,MY:MYR,ID:IDR,PH:PHP,TH:THB,VN:VND,AU:AUD,NZ:NZD,NG:NGN,GH:GHS,EG:EGP,MA:MAD,DZ:DZD,TN:TND,ET:ETB,KE:KES,UG:UGX,TZ:TZS,ZA:ZAR,ZW:USD,EC:USD,SV:USD,PA:USD,PR:USD,MV:MVR,YE:YER';
+  var tzc = {}, cur = {};
+  Z.split('|').forEach(function (g) {
+    var p = g.split(':'), c = p[1], area = '';
+    p[0].split(',').forEach(function (z) { if (z.indexOf('/') > 0) area = z.slice(0, z.lastIndexOf('/') + 1); else z = area + z; tzc[z] = c; });
+  });
+  CUR.split(',').forEach(function (x) { cur[x.slice(0, 2)] = x.slice(3); });
+  EUR.forEach(function (c) { cur[c] = 'EUR'; });
+  var tz = '', langs = [], country = '';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+  try { langs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']).slice(); } catch (e) { langs = ['en']; }
+  try { var o = window.Prefs && Prefs.get().region; if (/^[A-Z]{2}$/.test(o || '')) country = o; } catch (e) {}
+  if (!country) country = tzc[tz] || '';
+  if (!country) langs.some(function (l) { var m = /^[a-z]{2,3}(?:-[A-Za-z]{4})?-([A-Z]{2})\b/i.exec(l || ''); if (m) country = m[1].toUpperCase(); return !!country; });
+  if (!country) { try { country = (new Intl.Locale(langs[0]).maximize().region || '').toUpperCase(); } catch (e) {} } // 'de' → DE, 'ur' → PK
+  window.GTNRegion = {
+    country: country, currency: cur[country] || '', lang: String(langs[0] || 'en'), tz: tz,
+    euro: EUR.indexOf(country) >= 0,
+    is: function () { for (var i = 0; i < arguments.length; i++) if (arguments[i] === country) return true; return false; }
+  };
+})();
