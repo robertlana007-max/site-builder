@@ -6326,40 +6326,44 @@ module.exports = [
     "slug": "website-builder",
     "cat": "Developer tools",
     "name": "Website Builder",
-    "title": "Free One-Page Website Builder - No Code, Download HTML",
-    "desc": "Build a one-page website for a shop, portfolio or event from blocks. 11 themes, live phone preview, SEO and accessibility checks. Download HTML or ZIP.",
-    "card": "One-page sites from blocks, ready to host.",
-    "intro": "Make a simple one-page website without code: add blocks for a hero, about, services and prices, gallery, testimonials, FAQ, opening hours, map link and contact, choose a theme and fonts, and download one index.html or a ZIP to put on any free host. Everything stays in your browser.",
+    "title": "Free Website Builder - No Code, Edit Every Section, Download",
+    "desc": "Build a website without code: pick sections, type your text, prices and photos, choose from 25+ styles and download HTML or a ZIP. Free, in your browser.",
+    "card": "Build a site by hand, section by section.",
+    "intro": "Make a website without code in Website Studio. Start from scratch and pick your sections (top banner, about, services and prices, gallery, testimonials, FAQ, opening hours, contact and map, or your own), then type your own words, prices and photos into each one, reorder them, add pages, choose a style and colours, and download one .html file or a ZIP for any free host. Everything stays in your browser.",
     "steps": [
-      "Type your site name and a short description for search engines.",
-      "Pick a theme, fonts and accent colour.",
-      "Fill in, add and reorder blocks by dragging or with the arrows, and describe each picture.",
-      "Check the desktop, tablet and phone preview, then download index.html or a ZIP."
+      "Press Start from scratch, type your site name and tick the sections you want.",
+      "Open Pages and press the pencil on each section to type your text, prices, questions, hours and contact details, and upload photos with a short description.",
+      "Drag sections and pages into order, then pick a style, colour and font in Design or press New design.",
+      "Read the checks, then download one .html file or a ZIP and upload it to any host."
     ],
     "faq": [
       [
         "Do I need to know how to code?",
-        "No. You type into simple forms and the tool writes clean, responsive HTML for you."
+        "No. You tick sections and type into simple fields, or click text on the page. The Studio writes clean, responsive HTML for you."
+      ],
+      [
+        "Can I start from a description instead?",
+        "Yes. Type a sentence like \"a website for my bakery with a menu and prices\" and the free engine writes a first draft that you then edit by hand. It is the same editor as the AI Website Generator."
       ],
       [
         "Where can I host the website?",
-        "Anywhere that serves static files, including free GitHub Pages, Netlify and Cloudflare Pages. Upload index.html, or unzip the ZIP and upload the folder."
+        "Anywhere that serves static files, including free GitHub Pages, Netlify and Cloudflare Pages. Upload the .html file, or unzip the ZIP and upload the folder."
       ],
       [
         "Is the website good for search engines?",
-        "Pages include a title, description, language, canonical link, social sharing tags and, for local businesses, structured data with your contact details."
+        "Pages include a title, your search description, language, canonical link, social sharing tags, a sitemap and robots.txt in the ZIP, and structured data with your contact details."
       ],
       [
         "Is the website accessible?",
-        "Yes. The checker asks for picture descriptions, checks colour contrast, keeps one main heading and adds a skip link, and links use a readable shade of your accent colour."
+        "Yes. The Studio asks for photo descriptions, keeps one main heading per page, adds a skip link and labelled forms, and uses colours that pass contrast checks."
       ],
       [
-        "Should I choose one file or the ZIP?",
-        "One file is easiest to upload. The ZIP keeps pictures as separate files, so the page loads faster and social apps can show your main picture."
+        "I used the old Website Builder. Is my site still there?",
+        "Yes. Website Studio offers to open the site saved in this browser, with its sections, text, prices, questions, hours, contact details and photos. Old project files open with Open project file."
       ],
       [
         "Can I edit the site later?",
-        "Yes. It is kept in this browser, and Save project (JSON) gives you a file you can open again on any device."
+        "Yes. Up to 20 websites are kept in this browser under My websites, and a project file lets you open a site on another device."
       ]
     ],
     "icon": "<rect x=\"2\" y=\"3\" width=\"20\" height=\"18\" rx=\"2\"/><path d=\"M2 8h20\"/><path d=\"M5 5.5h.01M8 5.5h.01\"/><rect x=\"5\" y=\"11\" width=\"6\" height=\"7\" rx=\"1\"/><path d=\"M14 12h5M14 15h5M14 18h3\"/>"
@@ -8507,31 +8511,31 @@ module.exports = [
     "cat": "Generators",
     "name": "AI Website Generator",
     "title": "AI Website Generator - Describe It, Get a Full Website",
-    "desc": "Describe any website in your own words and get a complete, responsive site you can change by chatting. Download one HTML file. Free, works offline.",
+    "desc": "Describe any website in your own words and get a complete multi-page site you can change by chatting, edit on the page and download. Free, no sign-up.",
     "card": "Describe a website, get the whole thing.",
-    "intro": "Write what you want, like \"a website for my bakery in Lisbon with a menu and prices\", and get a finished website: header, all sections, prices, gallery, reviews, FAQ, contact form, WhatsApp button, mobile menu and dark mode. Ask for changes in plain words, undo any version, give a reference site to copy its style, and download one .html file. The built-in engine is free and runs in your browser; optional AI mode uses Claude.",
+    "intro": "Write what you want, like \"a website for my bakery in London with a menu and prices\", and Website Studio opens with a finished website: all pages and sections, prices, gallery, reviews, FAQ, contact form, WhatsApp button, mobile menu and dark mode. Change it by chatting, press New design for a fresh look, click text and photos to edit them, copy the style of a site you like, and download one .html file or a ZIP. The built-in engine is free and runs in your browser; AI mode with your own Anthropic key is optional.",
     "steps": [
       "Describe the website: what it is for, the name, city, contact details, items with prices and colours.",
-      "Optionally add a reference site (address, page source or screenshot) to copy its layout and style.",
-      "Press Build, check the desktop, tablet and phone preview, and ask for any changes in the chat box.",
-      "Download the .html file and upload it to any host."
+      "Optionally add a reference site (web address, screenshots or HTML) to copy its layout and style.",
+      "Press Build my website, then change anything in the chat, with New design, or by clicking text and photos.",
+      "Download one .html file or a ZIP and upload it to any host."
     ],
     "faq": [
       [
         "Is it really free?",
-        "Yes. The built-in engine runs in your browser at no cost and works offline. Only the optional AI mode uses an Anthropic API key, which is billed by Anthropic to your own account."
+        "Yes. The built-in engine runs in your browser at no cost. Only the optional AI mode uses an Anthropic API key, which is billed by Anthropic to your own account."
       ],
       [
         "What kinds of websites can it make?",
-        "Over 40 kinds, including restaurants, cafés, salons, gyms, clinics, lawyers, agencies, app landing pages, portfolios, CVs, weddings, schools, shops, hotels, trades and charities. Anything else gets a polished general business site."
+        "Over 45 kinds, including restaurants, cafés, salons, gyms, clinics, lawyers, agencies, app landing pages, shops, portfolios, CVs, weddings, schools, hotels, trades and charities. Related businesses use the closest kind, and anything else gets a polished general business site."
       ],
       [
         "Can I change the website after it is made?",
-        "Yes. Type changes such as \"make the buttons green\", \"add a pricing page\" or \"change the phone to …\". Every change is a new version with Undo and Redo, and the project is remembered in this browser."
+        "Yes. Type changes such as \"make the buttons green\", \"add a pricing page\" or \"change the phone to …\", press New design, or edit any section by hand. Every change is a new version with Undo and Redo."
       ],
       [
         "Can it copy another website?",
-        "It can copy a site's layout and style: section order, colours, font feel and shapes. It never copies the other site's name, logo, pictures or text, and it refuses sign-in, bank and payment pages."
+        "It can copy a site's layout and style: pages, section order, colours, font feel and shapes. It never copies the other site's name, logo, pictures or text, and it refuses sign-in, bank and payment pages."
       ],
       [
         "Where is my API key kept?",
@@ -8539,7 +8543,7 @@ module.exports = [
       ],
       [
         "How do I put the site online?",
-        "Download the .html file, rename it to index.html if you like, and upload it to GitHub Pages, Netlify, Cloudflare Pages or any web host. Everything is inside the one file."
+        "Download the .html file (rename it to index.html if you like) or the ZIP, and upload it to GitHub Pages, Netlify, Cloudflare Pages or any web host."
       ]
     ],
     "icon": "<rect x=\"2\" y=\"3\" width=\"20\" height=\"16\" rx=\"2\"/><path d=\"M2 7h20\"/><path d=\"M6 11h7M6 14h5\"/><path d=\"M17.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z\"/><path d=\"M8 21h8\"/>"
