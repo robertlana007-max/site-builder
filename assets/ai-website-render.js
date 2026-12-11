@@ -191,30 +191,38 @@
   var APP_TYPES = /^(?:saas|app|product|game|course|aistartup|fintech|crypto|extension|opensource|cyber|itcompany|status|docs|changelog|dashboard)$/;
   function typeOf(spec) { return TYPES[spec.type] || TYPES.business; }
   function designSeed(spec) { return spec.design && spec.design.seed != null ? spec.design.seed >>> 0 : ((spec.seed ^ 0x2f6b5) >>> 0) % 9000000 + 1000; }
+  // reference hints -> variants: nav layout, card columns, font feel
+  var REF_NAV = { center: 1, split: 0, right: 2, pill: 3 }, REF_COLS = { 4: 0, 3: 1, 2: 3 };
+  var REF_FP = { serif: ['s1', 's2', 'ps', 'd1'], condensed: ['c1', 'c2', 'bb', 'an'], rounded: ['r1', 'r2'], mono: ['m1', 'gm'], sans: ['g1', 'gg', 'h1', 'ge'] };
   function derive(spec) {
     var t = typeOf(spec), ds = designSeed(spec), o = (spec.design && spec.design.o) || {}, r = rng(ds * 2654435761 >>> 0);
-    var D = { seed: ds, o: o };
+    var D = { seed: ds, o: o }, RF = spec.refD || null; // RF: design hints from a reference website
     // style
     var sid = o.style;
     if (!sid && spec.styleUser) sid = STY[spec.styleUser] ? spec.styleUser : USER_STYLE[spec.styleUser] ? pick(r, USER_STYLE[spec.styleUser]) : null;
+    if (!sid && RF && RF.style) sid = STY[RF.style] ? RF.style : USER_STYLE[RF.style] ? pick(r, USER_STYLE[RF.style]) : null;
     if (!sid) { var fam = famStyles(t); sid = r() < 0.72 ? pick(r, fam) : pick(r, UNIVERSAL.concat(fam)); }
     if (!STY[sid]) sid = 'dawn';
     var S0 = STY[sid]; D.style = sid; D.S = S0;
     var heros = S0.heros.slice(); if (APP_TYPES.test(t.id) || t.f === 'tech') heros.push('phone', 'mesh');
     if (t.f === 'shop' || t.f === 'food') heros.push('split', 'collage');
-    D.hero = o.hero || (spec.heroUser && HEROS.indexOf(spec.hero) >= 0 ? spec.hero : pick(r, heros));
+    D.hero = o.hero || (spec.heroUser && HEROS.indexOf(spec.hero) >= 0 ? spec.hero : RF && HEROS.indexOf(RF.hero) >= 0 ? RF.hero : pick(r, heros));
     if (D.hero === 'halves' && sid !== 'splitscreen' && r() < 0.5) D.hero = 'split';
     D.v = {}; VAR_KINDS.forEach(function (k) { D.v[k] = o.v && typeof o.v[k] === 'number' ? o.v[k] % NVAR : Math.floor(r() * NVAR); });
+    if (RF && !(o.v && o.v.nav != null) && RF.nav in REF_NAV) D.v.nav = REF_NAV[RF.nav];
+    if (RF && !(o.v && o.v.prod != null) && RF.cols in REF_COLS) D.v.prod = REF_COLS[RF.cols];
     // palette
     D.scheme = o.scheme || pick(r, SCHEMES);
     var baseHex = spec.colors && spec.colors.primary ? spec.colors.primary : '#2563eb';
     if (!(spec.colors && spec.colors.user) && t.p && t.p.length) baseHex = pick(r, t.p)[0];
     var h0 = hexToOk(baseHex)[2];
-    if (!(spec.colors && spec.colors.user)) h0 = (r() < 0.3 ? r() * 360 : h0 + (r() - 0.5) * 50 + 360) % 360;
+    if (RF && RF.primary && !(spec.colors && spec.colors.user)) h0 = hexToOk(RF.primary)[2];
+    else if (!(spec.colors && spec.colors.user)) h0 = (r() < 0.3 ? r() * 360 : h0 + (r() - 0.5) * 50 + 360) % 360;
     D.hue = o.hue != null ? o.hue : Math.round(h0);
-    D.mode = spec.modeUser ? (spec.mode === 'dark' ? 'dark' : 'light') : (o.mode || pick(r, S0.modes));
+    D.mode = spec.modeUser ? (spec.mode === 'dark' ? 'dark' : 'light') : (o.mode || (RF && RF.dark != null ? (RF.dark ? 'dark' : 'light') : pick(r, S0.modes)));
     // type
     var fp = o.fp || pick(r, S0.fp);
+    if (!o.fp && RF && RF.font && REF_FP[RF.font]) fp = pick(r, REF_FP[RF.font]);
     if (spec.font && spec.fontUser) fp = { serif: 's2', mono: 'm1', rounded: 'r1', sans: 'g1', condensed: 'c1', hand: 'hd', fancy: pick(r, ['pf', 'dc', 'ps']), display: pick(r, ['bb', 'an', 'pf']) }[spec.font] || fp;
     D.fp = FP[fp] ? fp : 'g1';
     // tokens
@@ -1417,7 +1425,9 @@
     for (var i = 0; i < n; i++) { var a = 2 + Math.floor(r() * Math.max(1, secs.length - 4)); if (a + 1 < secs.length - 1 && !/^(?:hero|contact|rsvp)$/.test(secs[a]) && !/^(?:hero|contact|rsvp)$/.test(secs[a + 1])) { var tmp = secs[a]; secs[a] = secs[a + 1]; secs[a + 1] = tmp; } }
     return secs;
   }
-  function pageBody(ctx, p) {
+  // A page can carry its own variant choices (p.v, e.g. from a screenshot of that page of a reference site).
+  function pageBody(ctx, p) { var v0 = ctx.D.v; if (p.v) ctx.D.v = Object.assign({}, v0, p.v); try { return pageBody0(ctx, p); } finally { ctx.D.v = v0; } }
+  function pageBody0(ctx, p) {
     var secs = secsOf(ctx.spec, p), used = {}, out = '';
     if (p.kind === 'home') secs = orderedHome(ctx, secs);
     if (p.kind !== 'home' && secs[0] !== 'hero') {
@@ -1642,6 +1652,179 @@
     return 'I wasn’t sure exactly what you meant, so I added a new section called “' + title + '” with your words. Click its text in the preview to change it.';
   }
 
+  // ---------- reference websites: screenshots, crawled sites ----------
+  // Layout facts from a screenshot's pixels (RGBA array). Pure, so it runs the same in the tool and in tests.
+  //   { bg, primary, accent, dark, nav: center|split|right|'', hero: split|center|full|left|'', cols: 2..4|0, radius: square|round|pill|'', phone }
+  function shotAnalyse(d, w, h) {
+    var out = { bg: '', primary: '', accent: '', dark: false, nav: '', hero: '', cols: 0, radius: '', phone: w < 700 };
+    if (!d || w < 50 || h < 50) return out;
+    function at(x, y) { var i = (y * w + x) * 4; return [d[i], d[i + 1], d[i + 2]]; }
+    function df(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); }
+    function hx(c) { return '#' + c.map(function (v) { return ('0' + Math.round(v).toString(16)).slice(-2); }).join(''); }
+    // palette: background = most common colour, brand = most common saturated colours far from each other
+    var bins = {}, step = Math.max(1, Math.floor(Math.sqrt(w * h / 40000)));
+    for (var y = 0; y < h; y += step) for (var x = 0; x < w; x += step) {
+      var i = (y * w + x) * 4; if (d[i + 3] < 200) continue;
+      var k = (d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4), b = bins[k] || (bins[k] = { n: 0, c: [0, 0, 0] });
+      b.n++; b.c[0] += d[i]; b.c[1] += d[i + 1]; b.c[2] += d[i + 2];
+    }
+    var list = Object.keys(bins).map(function (k) { var b = bins[k]; return { n: b.n, c: b.c.map(function (v) { return v / b.n; }) }; }).sort(function (a, b) { return b.n - a.n; });
+    function satOf(c) { var mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]); return mx ? (mx - mn) / mx : 0; }
+    var bgC = list[0].c, vivid = list.filter(function (e) { return satOf(e.c) > 0.35 && Math.max(e.c[0], e.c[1], e.c[2]) > 60 && e.n > 2; });
+    var p = vivid[0], a = vivid.filter(function (e) { return p && df(e.c, p.c) > 90; })[0];
+    out.bg = hx(bgC); out.primary = p ? hx(p.c) : ''; out.accent = a ? hx(a.c) : '';
+    out.dark = (0.2126 * bgC[0] + 0.7152 * bgC[1] + 0.0722 * bgC[2]) / 255 < 0.25;
+    // ink per row, against that row's own background (its left-edge colour)
+    var xs = Math.max(1, Math.floor(w / 320)), rowBg = [], rowInk = [];
+    for (y = 0; y < h; y++) {
+      var rb = at(Math.min(2, w - 1), y), n = 0, m = 0;
+      for (x = 0; x < w; x += xs) { m++; if (df(at(x, y), rb) > 48) n++; }
+      rowBg.push(rb); rowInk.push(n / m);
+    }
+    // bands of rows with content, split by blank gaps
+    var bands = [], cur = null, gap = 0, minGap = Math.max(4, Math.round(w * 0.006));
+    for (y = 0; y < h; y++) {
+      var on = rowInk[y] > 0.004 || df(rowBg[y], bgC) > 60;
+      if (on) { if (!cur) cur = { y0: y, y1: y }; cur.y1 = y; gap = 0; }
+      else if (cur && ++gap >= minGap) { bands.push(cur); cur = null; }
+    }
+    if (cur) bands.push(cur);
+    function colRuns(y0, y1, mergeGap) {
+      var ink = [], ys = Math.max(1, Math.floor((y1 - y0) / 60));
+      for (var x = 0; x < w; x++) { var hit = 0; for (var yy = y0; yy <= y1; yy += ys) if (df(at(x, yy), rowBg[yy]) > 48) { hit = 1; break; } ink.push(hit); }
+      var runs = [], r = null, g = 0;
+      for (x = 0; x < w; x++) { if (ink[x]) { if (!r) r = { x0: x, x1: x }; r.x1 = x; g = 0; } else if (r && ++g > mergeGap) { runs.push(r); r = null; } }
+      if (r) runs.push(r);
+      return runs;
+    }
+    // nav: the first short band near the top that sits on the page background (skips a coloured announcement bar)
+    var nav = null, bi = 0;
+    for (; bi < bands.length && bands[bi].y0 < h * 0.25; bi++) {
+      var bd = bands[bi], bh = bd.y1 - bd.y0;
+      if (bh < 6) continue;
+      if (bh < 64 && df(rowBg[bd.y0 + 1], bgC) > 60 && bi < bands.length - 1) continue; // announcement bar
+      if (bh <= Math.max(140, w * 0.1)) nav = bd;
+      break;
+    }
+    if (nav && !out.phone) {
+      var runs = colRuns(nav.y0, nav.y1, Math.round(w * 0.012)), groups = [];
+      runs.forEach(function (r) { var g = groups[groups.length - 1]; if (g && r.x0 - g.x1 < w * 0.07) g.x1 = r.x1; else groups.push({ x0: r.x0, x1: r.x1 }); });
+      var leftmost = groups.length ? groups[0].x0 : 0;
+      var centreHit = groups.some(function (g) { return g.x0 < w * 0.5 && g.x1 > w * 0.5; });
+      if (groups.length && leftmost > w * 0.2 && centreHit) out.nav = 'center';
+      else if (groups.length >= 3) out.nav = 'split';
+      else if (groups.length === 2) out.nav = groups[1].x0 > w * 0.4 ? 'right' : 'split';
+    }
+    // hero: the area right under the nav
+    var hy0 = nav ? nav.y1 + 1 : 0, hy1 = Math.min(h - 1, hy0 + Math.round((out.phone ? 1.1 : 0.42) * w));
+    if (hy1 - hy0 > 40) {
+      var cols = 12, rows = 6, cw = w / cols, ch = (hy1 - hy0) / rows, busy = [];
+      for (var cy = 0; cy < rows; cy++) for (var cx = 0; cx < cols; cx++) {
+        var tex = 0, off = 0, cnt = 0;
+        for (var sy = 0; sy < 6; sy++) for (var sx = 0; sx < 6; sx++) {
+          var px = Math.min(w - 2, Math.floor((cx + (sx + 0.5) / 6) * cw)), py = Math.min(h - 1, Math.floor(hy0 + (cy + (sy + 0.5) / 6) * ch)), c0 = at(px, py);
+          tex += df(c0, at(px + 1, py)); if (df(c0, bgC) > 60) off++; cnt++;
+        }
+        busy.push({ x: cx, y: cy, img: off / cnt > 0.8 && tex / cnt > 6 || off / cnt > 0.92 });
+      }
+      var L = busy.filter(function (b) { return b.x < cols / 2 && b.img; }).length / (cols * rows / 2), R = busy.filter(function (b) { return b.x >= cols / 2 && b.img; }).length / (cols * rows / 2);
+      if (L > 0.72 && R > 0.72) out.hero = 'full';
+      else if (!out.phone && Math.abs(L - R) > 0.35) out.hero = 'split';
+      else {
+        var minX = w, maxX = 0, sum = 0, nn = 0;
+        for (y = hy0; y < hy1; y += 2) for (x = 0; x < w; x += xs) if (df(at(x, y), rowBg[y]) > 48) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); sum += x; nn++; }
+        if (nn) out.hero = minX > w * 0.15 && Math.abs(sum / nn - w / 2) < w * 0.07 ? 'center' : 'left';
+      }
+    }
+    // card rows: slices below the hero whose ink splits into 2-5 runs of similar width
+    if (!out.phone) {
+      var votes = {}, radii = [];
+      for (var sy0 = hy1; sy0 + 40 < h; sy0 += 40) {
+        var rr = colRuns(sy0, sy0 + 39, Math.round(w * 0.008)).filter(function (r) { return r.x1 - r.x0 > w * 0.06; });
+        if (rr.length < 2 || rr.length > 5) continue;
+        var ws = rr.map(function (r) { return r.x1 - r.x0; }), span = rr[rr.length - 1].x1 - rr[0].x0;
+        if (Math.max.apply(null, ws) / Math.min.apply(null, ws) > 1.35 || span < w * 0.5) continue;
+        votes[rr.length] = (votes[rr.length] || 0) + 1;
+        // corner radius of the first card, when its edge stands out from the background
+        if (radii.length < 12) rr.forEach(function (r) {
+          var xm = Math.round((r.x0 + r.x1) / 2), top = -1;
+          for (var yy = Math.max(0, sy0 - 40); yy < sy0 + 40; yy++) if (df(at(xm, yy), rowBg[yy]) > 48) { top = yy; break; }
+          if (top < 0 || top + 40 >= h) return;
+          var cornerOk = df(at(Math.min(w - 1, r.x0 + 12), top + 1), rowBg[top + 1]) > 48; if (!cornerOk) return;
+          for (var k = 0; k < 40; k++) if (df(at(r.x0 + 1, top + k), rowBg[top + k]) > 48) { radii.push(k); break; }
+        });
+      }
+      var best = 0, bn = 0; Object.keys(votes).forEach(function (k) { if (votes[k] > bn) { bn = votes[k]; best = +k; } });
+      if (bn >= 2) out.cols = Math.min(4, Math.max(2, best === 5 ? 4 : best));
+      if (radii.length >= 2) { radii.sort(function (a, b) { return a - b; }); var md = radii[radii.length >> 1]; out.radius = md <= 2 ? 'square' : md >= 30 ? 'pill' : md >= 7 ? 'round' : ''; }
+    }
+    return out;
+  }
+  // Merge screenshot facts into a reference analysis (the engine's format), keeping what the HTML already told us.
+  function refFromShot(s, base) {
+    var r = base ? I.clone(base) : { sections: [], colors: { primary: '', accent: '', bg: '' }, dark: false, font: '', hero: '', radius: '', style: '', brand: '', words: [], login: false, fromImage: true };
+    r.colors = r.colors || {};
+    if (!r.colors.primary && s.primary) r.colors.primary = s.primary; if (!r.colors.accent && s.accent) r.colors.accent = s.accent; if (!r.colors.bg && s.bg) r.colors.bg = s.bg;
+    if (!base) r.dark = s.dark;
+    if (!r.hero && s.hero) r.hero = s.hero; if (!r.radius && s.radius) r.radius = s.radius === 'round' ? '' : s.radius;
+    if (s.nav) r.nav = s.nav; if (s.cols) r.cols = s.cols;
+    if (!r.style) r.style = s.radius === 'pill' ? 'modern' : s.radius === 'square' ? 'corporate' : s.primary ? 'modern' : 'minimal';
+    return r;
+  }
+  var CRAWL_KIND = { about: ['about', 'about'], products: ['main'], product: ['main'], services: ['main'], contact: ['contact', 'contact'], blog: ['blog', 'blog'], 'blog-post': ['blog', 'blog'], faq: ['faq', 'faq'], pricing: ['pricing', 'pricing'], gallery: ['gallery', 'gallery'], careers: ['careers', 'careers'], reviews: ['reviews', 'reviews'] };
+  function legalOf(title) { title = String(title || '').toLowerCase(); return /privacy/.test(title) ? 'privacy' : /term|condition/.test(title) ? 'terms' : /refund|return|cancel/.test(title) ? 'refund' : /shipping|delivery/.test(title) ? 'shipping' : /cookie/.test(title) ? 'cookies' : /disclaimer/.test(title) ? 'disclaimer' : ''; }
+  var LEGAL_ID = { privacy: 'privacy-policy', terms: 'terms', refund: 'refund-policy', shipping: 'shipping-policy', cookies: 'cookie-policy', disclaimer: 'disclaimer' };
+  // Give the visitor's site the same set of pages as the reference (own titles and text), in the reference's menu order.
+  // pages: [{ kind, title, inNav, v? }] from a crawl (kind as /crawl returns it) or from labelled screenshots.
+  function refPages(spec, pages) {
+    materialize(spec);
+    var t = typeOf(spec), list = spec.site.pages, navOrder = [], seen = {};
+    function ensure(id, title, kind, extra) {
+      var p = list.filter(function (x) { return x.id === id || (kind === 'main' && x.kind === 'main'); })[0];
+      if (!p) { p = Object.assign({ id: id, title: title, kind: kind, nav: 0 }, extra || {}); var ci = list.findIndex(function (x) { return x.kind === 'legal' || x.util; }); list.splice(ci < 0 ? list.length : ci, 0, p); }
+      delete p.off; return p;
+    }
+    pages.forEach(function (rp) {
+      var p = null;
+      if (rp.kind === 'home') p = list[0];
+      else if (rp.kind === 'policy') { var lg = legalOf(rp.title); if (lg) p = ensure(LEGAL_ID[lg], LEGAL[lg], 'legal', { legal: lg }); }
+      else if (CRAWL_KIND[rp.kind]) {
+        var ck = CRAWL_KIND[rp.kind];
+        if (ck[0] === 'main') { var mk = t.m[0]; p = ensure(MAIN_PAGE[mk] ? MAIN_PAGE[mk][0] : 'services', MAIN_PAGE[mk] ? MAIN_PAGE[mk][1] : 'Services', 'main'); }
+        else p = ensure(ck[1], ck[1] === 'faq' ? 'FAQ' : titleCase(ck[1]), ck[0]);
+      }
+      if (!p) return;
+      if (rp.v) p.v = Object.assign({}, p.v || {}, rp.v);
+      if (rp.inNav && !seen[p.id]) { seen[p.id] = 1; navOrder.push(p); }
+    });
+    if (navOrder.length) {
+      list.forEach(function (p) { if (p.kind !== 'home') p.nav = navOrder.indexOf(p) >= 0 ? 1 : 0; });
+      if (!list.some(function (p) { return p.kind === 'contact' && p.nav; })) { var c = list.filter(function (p) { return p.kind === 'contact'; })[0]; if (c) c.nav = 1; }
+      var rest = list.filter(function (p) { return p.kind !== 'home' && navOrder.indexOf(p) < 0; });
+      spec.site.pages = [list[0]].concat(navOrder.filter(function (p) { return p !== list[0]; }), rest);
+    }
+    return spec;
+  }
+  // Design hints that derive() reads (spec.refD), from the engine's reference analysis plus screenshot/crawl facts.
+  var FONT_FEEL = [['serif', /playfair|garamond|georgia|times|merriweather|lora|cormorant|baskerville|dm serif|serif/], ['condensed', /oswald|bebas|anton|condensed|impact|league gothic|archivo narrow/], ['rounded', /nunito|quicksand|varela|comfortaa|fredoka|baloo|rounded/], ['mono', /mono|courier|consolas|menlo/]];
+  function fontFeel(fonts) { var f = (fonts || []).join(' ').toLowerCase().replace(/sans-serif/g, ''); if (!f) return ''; for (var i = 0; i < FONT_FEEL.length; i++) if (FONT_FEEL[i][1].test(f)) return FONT_FEEL[i][0]; return 'sans'; }
+  function refDesign(spec, ref, crawl) {
+    ref = ref || {}; var c = ref.colors || {};
+    var primary = c.primary, accent = c.accent, font = ref.font;
+    if (crawl && crawl.site) {
+      var sat = (crawl.site.colors || []).filter(function (h) { return I.sat(h) > 0.3 && I.lum(h) > 0.03 && I.lum(h) < 0.8; });
+      if (!primary && sat[0]) primary = sat[0]; if (!accent && sat[1]) accent = sat[1];
+      font = fontFeel(crawl.site.fonts) || font;
+    }
+    spec.refD = { style: ref.style || '', hero: ref.hero || '', nav: ref.nav || '', cols: ref.cols || 0, dark: ref.dark == null ? null : !!ref.dark, font: font || '', primary: primary || '', accent: accent || '' };
+    if (spec.design) delete spec.design.o; // a reference resets the fixed design choices
+    if (crawl && crawl.pages && crawl.pages.length > 1) {
+      var navLabels = (crawl.site.nav || []).map(function (n) { return n.url; });
+      refPages(spec, crawl.pages.map(function (p) { return { kind: p.kind, title: p.title, inNav: navLabels.indexOf(p.url.replace(/\/+$/, '')) >= 0 || navLabels.indexOf(p.url) >= 0 }; }));
+    }
+    return spec;
+  }
+
   // ---------- editor operations used by the tool (pages panel, drag, hover buttons, image swap) ----------
   function pageById(spec, id) { return siteOf(spec).pages.filter(function (p) { return p.id === id; })[0]; }
   function secList(spec, pageId) { if (!pageId || pageId === 'home') return spec.sections; materialize(spec); return pageSecsM(spec, pageById(spec, pageId)); }
@@ -1683,6 +1866,7 @@
     return r;
   };
   var API2 = { render: renderSite, derive: derive, signature: signature, signatureOf: signatureOf, newDesign: newDesign, designCount: designCount, designSeed: designSeed, palette: palette, siteOf: siteOf, autoSite: autoSite, ops: OPS, legalDoc: legalDoc, legalInfo: legalInfo,
+    shotAnalyse: shotAnalyse, refFromShot: refFromShot, refDesign: refDesign, refPages: refPages, fontFeel: fontFeel,
     STY: STY, STY_ORDER: STY_ORDER, PHOTOS: PHOTOS, phUrl: phUrl, EMB: EMB, setFont: function (k, dataUrl) { FONT_DATA[k] = dataUrl; }, setAssets: function (a) { ASSETS = a || {}; }, okToHex: okToHex, hexToOk: hexToOk, contrast: contrast, styleFromText: styleFromText, isShop: function (spec) { return isShop(typeOf(spec)); } };
   A.R = API2; G.AISiteR = API2;
   if (typeof module === 'object' && module.exports) module.exports = API2;
