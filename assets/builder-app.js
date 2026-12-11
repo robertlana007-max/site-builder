@@ -758,6 +758,17 @@
     if (b && b.length >= 3 && new RegExp('(?:^|[^\\p{L}])' + b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:[^\\p{L}]|$)', 'iu').test(text) && /\b(?:name|call|called|named|brand|logo)\b/i.test(text)) return 'Your site can\'t use the reference site\'s own name (“' + b + '”). Please give your own business name.';
     return '';
   }
+  // A chat message that describes a whole website ("Shoes website", "ek bakery ki website bana do")
+  // makes a fresh website instead of failing as an edit. The current name is kept if none is given.
+  function rebuildAsk(text, old) {
+    if (/^\s*(?:change|make|add|remove|delete|set|use|put|replace|rename|move|hide|show|turn|switch|edit|update|put|give|insert|translate)\b/i.test(text) && !/\b(?:make|create|build)\s+(?:me\s+)?(?:a|an|my|new|another)\b[^.]{0,40}\b(?:website|site|store|shop)\b/i.test(text)) return null;
+    var p = A.parse(text);
+    var siteWord = /\b(?:website|web\s?site|webpage|site|store|shop|landing page|portfolio|banao|bnao|bana do|bna do|bana|bna)\b/i.test(text);
+    if (!siteWord && (p.type === 'business' || text.split(/\s+/).length < 5)) return null;
+    if (p.type === 'business' && !/\b(?:website|site|store|shop)\s+for\b|\b(?:make|create|build|new|need|want)\b.{0,40}\b(?:website|site|store)\b|\b(?:ki|ka)\s+(?:website|site)\b/i.test(text)) return null;
+    if ((p.notes || []).indexOf('invented-name') !== -1 && old && old.name && (old.type === p.type || (/^(?:shop|fashion)$/.test(old.type + '') && /^(?:shop|fashion)$/.test(p.type + '')))) return builtIn(text + ', called ' + old.name);
+    return builtIn(text);
+  }
   function builtIn(text) {
     var spec = A.parse(text);
     if (REF) {
@@ -966,13 +977,18 @@
   el('aiwForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var text = ask.value.trim(); if (!text || !P || running) return;
-    var v = P.versions[P.cur], bad = A.checkSafety(text) || (REF && COPY_ASK.test(text) ? refCheck(text) : '');
+    var rb, v = P.versions[P.cur], bad = A.checkSafety(text) || (REF && COPY_ASK.test(text) ? refCheck(text) : '');
     chat('you', text); ask.value = ''; autoGrow(ask);
     if (bad) { chat('bot', bad, true); return; }
     var before = htmlOf(P.cur);
     if (v.spec) {
       var s0 = clone(v.spec); s0._recent = recentSigs(); s0._sel = null;
       var r = A.edit(s0, text);
+      if ((!r.ok || r.custom) && !r.refused && !aiReady() && (rb = rebuildAsk(text, v.spec))) {
+        addVersion({ label: 'New website: ' + text.slice(0, 40), engine: 'builtin', spec: rb });
+        chat('bot', 'Here is a new website for “' + text + '”. ' + notesFor(rb) + ' Press Undo to go back to the one before.');
+        return;
+      }
       if (r.ok) {
         delete r.spec._recent; delete r.spec._sel;
         if (/new design/i.test(r.msg || '')) noteSig(v.spec);
