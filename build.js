@@ -332,7 +332,7 @@ const homeFaq = [
   ['Do you upload my files?', 'No. The tools are small programs that run inside your own browser. Your PDFs, photos and text are processed on your device and are never sent to us.'],
   ['Will my work still be here when I come back?', 'Yes. Pinned tools, recently used tools and the values you typed into calculators are saved in your browser on this device, so a calculation you left is waiting for you. Files and long text are not saved. Clearing your browser data erases it.'],
   ['How do I keep my data on all my devices?', cfg.firebase ? 'Press Sign in at the top and choose your Google account. Your pinned tools and saved entries then follow you to any device where you sign in.' : 'Right now your data is saved on the device you are using. Sign-in with Google, which keeps it in step across all your devices, is being added.'],
-  ['Can I use the site in my own language?', 'Yes. Open the language menu at the top and choose from 24 languages, including Urdu, Hindi, Arabic and Spanish. Translation is done by Google Translate, so some wording may be imperfect.'],
+  ['Can I use the site in my own language?', 'Yes. Open the language menu at the top and choose from 24 languages, including Spanish, Arabic, Hindi and Chinese. Translation is done by Google Translate, so some wording may be imperfect.'],
   ['Does it work on a phone?', 'Yes. Every tool is built for a phone screen first and works the same on a tablet or laptop.'],
   ['What happens to my files when I close the page?', 'They are gone from the page. Nothing was uploaded, so there is nothing on a server to delete.'],
   ['A tool I need is missing. Can you add it?', 'Probably. Use the contact page to tell us what you need and we will consider building it.']
@@ -629,7 +629,7 @@ if (OG_DUMP) {
 for (const t of tools) {
   const g = guideOf(t.slug);
   const th = THEME[t.slug];
-  const body = fs.readFileSync(path.join(ROOT, 'src/tools', t.slug + '.html'), 'utf8').split('{{BUILDERAPI}}').join(JSON.stringify(cfg.builderApi || ''));
+  const body = fs.readFileSync(path.join(ROOT, 'src/tools', t.slug + '.html'), 'utf8').split('{{BUILDERAPI}}').join(JSON.stringify(cfg.builderApi || '')).split('{{CONTACT}}').join(cfg.contactEmail || '');
   const same = tools.filter(o => o !== t && o.cat === t.cat);
   const related = same.concat(tools.filter(o => o !== t && o.cat !== t.cat)).slice(0, Math.max(6, Math.min(same.length, 9)));
   write(`${t.slug}/index.html`, layout({
@@ -1101,6 +1101,11 @@ write('404.html', layout({
 write('charts/index.html', fs.readFileSync(path.join(ROOT, 'src/charts.html'), 'utf8').replace(/<meta property="og:[^>]*>\n?/g, '') // [ogimages] full link-preview tags
   .replace('</head>', ogMeta({ title: 'Live Charts - Free Live Crypto, Gold and Forex Charts', desc: 'Live candlestick charts with drawing tools, indicators, TP/SL tools, paper trading and alerts.', url: SITE + '/charts/', key: 'charts', alt: `Live Charts on ${cfg.siteName}: free live crypto, gold and forex candlestick charts` }) + '\n</head>')
   .split('{{SITE}}').join(SITE).split('{{FIREBASE}}').join(JSON.stringify(cfg.firebase && cfg.firebase.apiKey ? cfg.firebase : null)).split('{{CHARTSAPI}}').join(JSON.stringify(cfg.chartsApi || '')).split('{{OANDA}}').join(JSON.stringify(cfg.oandaToken || '')));
+// [builder] The website generator studio is its own full-screen page (src/builder.html), like Live Charts.
+const HAS_BUILDER = fs.existsSync(path.join(ROOT, 'src/builder.html'));
+if (HAS_BUILDER) write('builder/index.html', fs.readFileSync(path.join(ROOT, 'src/builder.html'), 'utf8').replace(/<meta property="og:[^>]*>\n?/g, '')
+  .replace('</head>', ogMeta({ title: 'AI Website Builder - Make a Website from a Prompt, Free', desc: 'Describe your website and get a complete, editable site with all pages, then download the HTML. Free, no sign-up.', url: SITE + '/builder/', key: 'ai-website-generator', alt: `AI Website Builder on ${cfg.siteName}` }) + '\n</head>')
+  .split('{{SITE}}').join(SITE).split('{{FIREBASE}}').join(JSON.stringify(cfg.firebase && cfg.firebase.apiKey ? cfg.firebase : null)).split('{{BUILDERAPI}}').join(JSON.stringify(cfg.builderApi || '')).split('{{CONTACT}}').join(cfg.contactEmail || ''));
 // The app shell: the interface of the Windows and Android apps (src/appshell.html). It shows the real tool pages in
 // frames, in "app mode" (see site.js). Not for search engines: noindex, and left out of the sitemap.
 {
@@ -1122,7 +1127,7 @@ write('charts/index.html', fs.readFileSync(path.join(ROOT, 'src/charts.html'), '
     .split('{{VSITE}}').join(data.v.site).split('{{VINDEX}}').join(data.v.index).split('{{VFEST}}').join(assetV('assets/festivals.js')).split('{{VFESTCSS}}').join(assetV('assets/festivals.css')).split('{{I18N}}').join(I18N.tag('../', true))
     .split('{{DATA}}').join(JSON.stringify(data).replace(/</g, '\\u003c')))); // i18n: annotate
 }
-const urls = ['', 'charts/', ...tools.map(t => t.slug + '/'), ...pages.filter(p => p.slug !== 'donate').map(p => p.slug + '/')];
+const urls = ['', 'charts/', ...(HAS_BUILDER ? ['builder/'] : []), ...tools.map(t => t.slug + '/'), ...pages.filter(p => p.slug !== 'donate').map(p => p.slug + '/')];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(u => `  <url><loc>${SITE}/${u}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n')}
