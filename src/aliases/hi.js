@@ -1,6 +1,7 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: hi
 module.exports = {
+"ai-website-generator":["एआई वेबसाइट जनरेटर","एआई से वेबसाइट बनाएं","वेबसाइट बना दो","वेबसाइट जनरेटर","मेरी वेबसाइट बनाओ"],
 "audio-volume-booster":["आवाज़ बढ़ाएं","ऑडियो वॉल्यूम बढ़ाएं","वीडियो की आवाज़ बढ़ाएं","एमपी3 आवाज़ तेज करें"],
 "family-tree-maker":["वंश वृक्ष","फैमिली ट्री","परिवार वृक्ष बनाएं","वंशावली"],
 "org-chart-maker":["संगठन चार्ट","ऑर्ग चार्ट","कंपनी संरचना चार्ट","संगठनात्मक ढांचा"],

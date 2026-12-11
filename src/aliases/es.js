@@ -1,6 +1,7 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: es
 module.exports = {
+"ai-website-generator":["generador de sitios web con ia","crear página web con ia","hazme una página web","generador de páginas web","web con inteligencia artificial"],
 "audio-volume-booster":["subir volumen de audio","aumentar volumen mp3","amplificador de audio","normalizar audio","subir volumen de video"],
 "family-tree-maker":["árbol genealógico","hacer árbol genealógico","árbol familiar","árbol genealógico online gratis","genealogía"],
 "org-chart-maker":["organigrama","hacer organigrama","organigrama de empresa","organigrama online gratis","estructura organizacional"],

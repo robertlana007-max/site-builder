@@ -1,6 +1,7 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: zh
 module.exports = {
+"ai-website-generator":["ai网站生成器","ai建站","一句话生成网站","自动生成网站","ai做网站"],
 "audio-volume-booster":["音量放大","提高音频音量","视频声音变大","音频标准化"],
 "family-tree-maker":["家谱","族谱制作","家族树","家谱图"],
 "org-chart-maker":["组织架构图","组织结构图","公司架构图","制作组织架构图"],

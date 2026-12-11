@@ -629,7 +629,7 @@ if (OG_DUMP) {
 for (const t of tools) {
   const g = guideOf(t.slug);
   const th = THEME[t.slug];
-  const body = fs.readFileSync(path.join(ROOT, 'src/tools', t.slug + '.html'), 'utf8');
+  const body = fs.readFileSync(path.join(ROOT, 'src/tools', t.slug + '.html'), 'utf8').split('{{BUILDERAPI}}').join(JSON.stringify(cfg.builderApi || ''));
   const same = tools.filter(o => o !== t && o.cat === t.cat);
   const related = same.concat(tools.filter(o => o !== t && o.cat !== t.cat)).slice(0, Math.max(6, Math.min(same.length, 9)));
   write(`${t.slug}/index.html`, layout({

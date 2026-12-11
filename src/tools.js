@@ -8501,5 +8501,47 @@ module.exports = [
       ]
     ],
     "icon": "<path d=\"M4 9v6h4l5 4V5L8 9z\"/><path d=\"M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12\"/><path d=\"M21 3v3M19.5 4.5h3\"/>"
+  },
+  {
+    "slug": "ai-website-generator",
+    "cat": "Generators",
+    "name": "AI Website Generator",
+    "title": "AI Website Generator - Describe It, Get a Full Website",
+    "desc": "Describe any website in your own words and get a complete, responsive site you can change by chatting. Download one HTML file. Free, works offline.",
+    "card": "Describe a website, get the whole thing.",
+    "intro": "Write what you want, like \"a website for my bakery in Lisbon with a menu and prices\", and get a finished website: header, all sections, prices, gallery, reviews, FAQ, contact form, WhatsApp button, mobile menu and dark mode. Ask for changes in plain words, undo any version, give a reference site to copy its style, and download one .html file. The built-in engine is free and runs in your browser; optional AI mode uses Claude.",
+    "steps": [
+      "Describe the website: what it is for, the name, city, contact details, items with prices and colours.",
+      "Optionally add a reference site (address, page source or screenshot) to copy its layout and style.",
+      "Press Build, check the desktop, tablet and phone preview, and ask for any changes in the chat box.",
+      "Download the .html file and upload it to any host."
+    ],
+    "faq": [
+      [
+        "Is it really free?",
+        "Yes. The built-in engine runs in your browser at no cost and works offline. Only the optional AI mode uses an Anthropic API key, which is billed by Anthropic to your own account."
+      ],
+      [
+        "What kinds of websites can it make?",
+        "Over 40 kinds, including restaurants, cafés, salons, gyms, clinics, lawyers, agencies, app landing pages, portfolios, CVs, weddings, schools, shops, hotels, trades and charities. Anything else gets a polished general business site."
+      ],
+      [
+        "Can I change the website after it is made?",
+        "Yes. Type changes such as \"make the buttons green\", \"add a pricing page\" or \"change the phone to …\". Every change is a new version with Undo and Redo, and the project is remembered in this browser."
+      ],
+      [
+        "Can it copy another website?",
+        "It can copy a site's layout and style: section order, colours, font feel and shapes. It never copies the other site's name, logo, pictures or text, and it refuses sign-in, bank and payment pages."
+      ],
+      [
+        "Where is my API key kept?",
+        "Only in this browser's local storage. It is not synced and is sent only to api.anthropic.com. Press \"Forget key\" to remove it."
+      ],
+      [
+        "How do I put the site online?",
+        "Download the .html file, rename it to index.html if you like, and upload it to GitHub Pages, Netlify, Cloudflare Pages or any web host. Everything is inside the one file."
+      ]
+    ],
+    "icon": "<rect x=\"2\" y=\"3\" width=\"20\" height=\"16\" rx=\"2\"/><path d=\"M2 7h20\"/><path d=\"M6 11h7M6 14h5\"/><path d=\"M17.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z\"/><path d=\"M8 21h8\"/>"
   }
 ];

@@ -1,6 +1,7 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: ar
 module.exports = {
+"ai-website-generator":["مولد مواقع بالذكاء الاصطناعي","إنشاء موقع بالذكاء الاصطناعي","اصنع لي موقع","مولد صفحات الويب","تصميم موقع تلقائي"],
 "audio-volume-booster":["رفع صوت الملف","تكبير الصوت","رفع صوت الفيديو","تضخيم الصوت"],
 "family-tree-maker":["شجرة العائلة","عمل شجرة عائلة","شجرة النسب","شجرة عائلية"],
 "org-chart-maker":["هيكل تنظيمي","مخطط هيكلي","رسم هيكل تنظيمي","الهيكل التنظيمي للشركة"],
