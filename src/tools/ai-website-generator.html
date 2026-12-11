@@ -168,7 +168,10 @@
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
   function relayBase() { var r = window.GTN_BUILDER_API; return typeof r === 'string' && /^https:\/\//.test(r) ? r.replace(/\/+$/, '') : ''; }
   function getKey() { return (lsGet(AKEY) || '').trim(); }
-  function aiReady() { return useAi.checked && !!(getKey() || relayBase()); }
+  // A relay may read web pages only (no AI key on it): GET / says {"generate": false}. Until it answers, assume AI is on.
+  var relayAI = !!relayBase();
+  if (relayBase() && window.fetch) fetch(relayBase() + '/', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.generate === false) { relayAI = false; if (typeof paintKey === 'function') paintKey(); } }).catch(function () {});
+  function aiReady() { return useAi.checked && !!(getKey() || relayAI); }
   function titleOf(html) { var m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html || ''); var d = document.createElement('textarea'); d.innerHTML = m ? m[1] : ''; return d.value.split(/\s[|–—-]\s/)[0].trim(); }
 
   // ---------- example prompts ----------
@@ -271,7 +274,7 @@
 
   // ---------- AI key panel ----------
   function paintKey() {
-    var k = getKey(), r = relayBase();
+    var k = getKey(), r = relayAI;
     keyIn.value = ''; keyIn.placeholder = k ? 'Saved: sk-ant-...' + k.slice(-4) : 'sk-ant-...';
     el('aiwRelayNote').textContent = r ? 'This site also has its own AI server, so AI mode works without a key.' : '';
     aiMsg.textContent = k ? 'AI mode is ready with your key.' : r ? 'AI mode is ready (no key needed).' : 'No key saved: the built-in engine is used.';
@@ -287,65 +290,185 @@
   paintKey();
 
   // ---------- reference website ----------
-  var REF = null; // { kind, analysis, html?, image? }
+  // Sources: a web address (read through our own relay, /crawl), screenshots (pixels analysed here), or pasted HTML.
+  var R = window.AISiteR || null;
+  var REF = null; // { kind, analysis, html?, image?, crawl?, chosen?, shots? }
   var refMsg = el('aiwRefMsg');
+  var PHONE = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || '') || (window.matchMedia && matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 820);
   function refSay(t, kind) { refMsg.textContent = t; refMsg.className = 'msg' + (kind ? ' ' + kind : ''); }
-  el('aiwRefTabs').addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (!b) return;
-    [].forEach.call(this.querySelectorAll('button'), function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-    [].forEach.call(document.querySelectorAll('.aiw-tab'), function (t) { t.hidden = t.getAttribute('data-tab') !== b.getAttribute('data-tab'); });
-  });
+  function refTab(name) {
+    [].forEach.call(el('aiwRefTabs').querySelectorAll('button'), function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-tab') === name)); });
+    [].forEach.call(document.querySelectorAll('.aiw-tab'), function (t) { t.hidden = t.getAttribute('data-tab') !== name; });
+  }
+  el('aiwRefTabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) refTab(b.getAttribute('data-tab')); });
+  el('aiwUrlOff').addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) refTab(b.getAttribute('data-go')); });
+  // Without our relay, browsers can't read other sites (CORS), so say so plainly and offer the other two ways.
+  (function setupRefTabs() {
+    var on = !!relayBase();
+    el('aiwUrlOn').hidden = !on; el('aiwUrlOff').hidden = on;
+    el('aiwUrlOffTxt').textContent = PHONE
+      ? 'Reading web addresses isn\'t switched on yet. On a phone, the easiest way is screenshots: open the site, take a screenshot of each page you like (home page first) and add them in the Screenshots tab.'
+      : 'Reading web addresses isn\'t switched on yet. Add screenshots of the site\'s pages in the Screenshots tab, or open the site, press Ctrl+U (or type view-source: before its address), copy everything and use the Paste HTML tab.';
+    if (PHONE) {
+      var tabs = el('aiwRefTabs'), img = tabs.querySelector('[data-tab="img"]'); tabs.insertBefore(img, tabs.firstChild);
+      el('aiwRefHtml').placeholder = 'Paste the page\'s HTML source here. (On a computer: open the site, press Ctrl+U, select all and copy.)';
+      if (!on) refTab('img');
+    }
+  })();
   function swatches(c) { return [c.primary, c.accent, c.bg].filter(Boolean).map(function (x) { return '<i style="background:' + A.esc(x) + '" title="' + A.esc(x) + '"></i>'; }).join(''); }
   var NAMES = { hero: 'big banner', about: 'about', services: 'services', menu: 'menu', products: 'products', portfolio: 'portfolio', pricing: 'pricing', features: 'features', process: 'how it works', stats: 'numbers', gallery: 'gallery', testimonials: 'reviews', team: 'team', faq: 'FAQ', hours: 'hours', contact: 'contact', newsletter: 'newsletter', posts: 'blog posts', cta: 'call to action' };
-  function useRef(kind, analysis, extra) {
-    if (analysis.login) { REF = null; refSay('This looks like a sign-in, bank or payment page, so it can\'t be used as a reference. Try the site\'s home page instead.', 'bad'); el('aiwRefClear').hidden = true; return; }
-    REF = { kind: kind, analysis: analysis, html: extra && extra.html || '', image: extra && extra.image || '' };
-    var parts = [];
-    if (analysis.sections && analysis.sections.length) parts.push('layout: ' + analysis.sections.map(function (k) { return NAMES[k] || k; }).join(' → '));
-    parts.push((analysis.dark ? 'dark' : 'light') + ' look');
-    if (analysis.font) parts.push(analysis.font + ' font');
-    refMsg.innerHTML = 'Reference ready. ' + A.esc(parts.join(', ')) + ' <span class="aiw-sw">' + swatches(analysis.colors || {}) + '</span>. We copy the layout and style, not their content or logo.';
+  var HERO_NAMES = { split: 'split banner', center: 'centred banner', full: 'full-width photo banner', left: 'left-aligned banner' };
+  var NAV_NAMES = { center: 'centred logo', split: 'menu in the middle', right: 'menu on the right' };
+  var PAGE_KINDS = { home: 'Home page', about: 'About', products: 'Products / collection', product: 'Product page', services: 'Services', contact: 'Contact', blog: 'Blog', 'blog-post': 'Blog post', policy: 'Policy page', faq: 'FAQ', pricing: 'Pricing', gallery: 'Gallery', careers: 'Careers', reviews: 'Reviews', page: 'Other page' };
+  function refReady(extra) {
+    var an = REF.analysis, parts = [];
+    if (REF.crawl) { var n = REF.crawl.pages.filter(function (p) { return REF.chosen[p.url] !== false; }).length; parts.push(n + ' page' + (n === 1 ? '' : 's')); }
+    if (REF.shots && REF.shots.length) parts.push(REF.shots.length + ' screenshot' + (REF.shots.length === 1 ? '' : 's'));
+    if (an.sections && an.sections.length) parts.push('layout: ' + an.sections.map(function (k) { return NAMES[k] || k; }).join(' → '));
+    if (an.hero && HERO_NAMES[an.hero]) parts.push(HERO_NAMES[an.hero]);
+    if (an.nav && NAV_NAMES[an.nav]) parts.push('menu with ' + NAV_NAMES[an.nav]);
+    if (an.cols) parts.push(an.cols + ' cards per row');
+    parts.push((an.dark ? 'dark' : 'light') + ' look');
+    if (an.font) parts.push(an.font + ' font');
+    refMsg.innerHTML = 'Reference ready. ' + A.esc(parts.join(', ')) + ' <span class="aiw-sw">' + swatches(an.colors || {}) + '</span>. We copy the layout and style, not their content or logo.';
     refMsg.className = 'msg ok';
     el('aiwRefClear').hidden = false;
   }
-  function analyseHtml(html, kind) {
-    if (!/<(?:html|body|div|section|header|main)\b/i.test(html)) { refSay('That does not look like a web page\'s source code. Copy all of it (Ctrl+A, Ctrl+C) from the view-source page.', 'bad'); return; }
-    var doc = new DOMParser().parseFromString(html, 'text/html');
-    useRef(kind, A.analyseReference(doc, html), { html: A.cleanReferenceHtml(html, 40000) });
+  function useRef(kind, analysis, extra) {
+    if (analysis.login) { REF = null; refSay('This looks like a sign-in, bank or payment page, so it can\'t be used as a reference. Try the site\'s home page instead.', 'bad'); el('aiwRefClear').hidden = true; return false; }
+    REF = Object.assign({ kind: kind, analysis: analysis, html: '', image: '' }, extra || {});
+    refReady();
+    return true;
   }
-  el('aiwRefUse').addEventListener('click', function () { var h = el('aiwRefHtml').value; if (!h.trim()) { refSay('Paste the page source first.', 'bad'); return; } analyseHtml(h, 'html'); });
-  el('aiwRefFetch').addEventListener('click', function () {
-    var u = el('aiwRefUrl').value.trim(), btn = this;
-    if (!/^https?:\/\/[^\s/]+\.[^\s]+/i.test(u)) { if (/^[\w-]+(\.[\w-]+)+/.test(u)) u = 'https://' + u; else { refSay('Type a full web address, like https://example.com', 'bad'); return; } }
-    if (A.checkSafety('copy ' + u + ' login page') && /login|signin|sign-in|account|bank|pay|checkout|wallet|auth/i.test(u)) { refSay('Sign-in, bank and payment pages can\'t be used as a reference.', 'bad'); return; }
-    var relay = relayBase(); btn.disabled = true; refSay('Reading the page…');
-    var url = relay ? relay + '/fetch?url=' + encodeURIComponent(u) : u;
-    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 15000);
-    fetch(url, { signal: ctl.signal, credentials: 'omit' }).then(function (r) {
+  function parseHtml(html) {
+    if (!/<(?:html|body|div|section|header|main)\b/i.test(html)) return null;
+    var doc = new DOMParser().parseFromString(html, 'text/html'); // an inert document: nothing in it runs
+    return A.analyseReference(doc, html);
+  }
+  function analyseHtml(html, kind) {
+    var an = parseHtml(html);
+    if (!an) { refSay('That does not look like a web page\'s source code. Copy all of it (Ctrl+A, Ctrl+C) from the view-source page.', 'bad'); return; }
+    useRef(kind, an, { html: A.cleanReferenceHtml(html, 40000) });
+  }
+  el('aiwRefUse').addEventListener('click', function () { var h = el('aiwRefHtml').value; if (!h.trim()) { refSay('Paste the page source first.', 'bad'); return; } clearShots(); analyseHtml(h, 'html'); });
+
+  // --- web address: our relay reads the site (home + menu/footer pages), streaming progress ---
+  var crawlCtl = null;
+  function crawlFail(msg) {
+    el('aiwCrawlProg').hidden = true;
+    refSay(msg || (PHONE ? 'We could not read that site (it may be offline, too big or blocking robots). Take screenshots of its pages and add them in the Screenshots tab instead.'
+      : 'We could not read that site (it may be offline, too big or blocking robots). Add screenshots of its pages, or paste its source in the "Paste HTML" tab.'), 'bad');
+  }
+  function showCrawl(res) {
+    var home = res.pages[0];
+    var an = res.homeHtml ? parseHtml(res.homeHtml) : null;
+    if (!an) { crawlFail(); return; }
+    if (R) an = R.refFromShot({ hero: '', nav: '' }, an);
+    var chosen = {};
+    res.pages.forEach(function (p) { chosen[p.url] = p.kind !== 'page' && p.kind !== 'blog-post'; });
+    if (!useRef('url', an, { html: A.cleanReferenceHtml(res.homeHtml, 40000), crawl: res, chosen: chosen })) return;
+    var list = el('aiwCrawlList'); list.textContent = '';
+    res.pages.forEach(function (p, i) {
+      var lab = document.createElement('label'), cb = document.createElement('input'), sp = document.createElement('span');
+      cb.type = 'checkbox'; cb.checked = chosen[p.url]; cb.disabled = p === home;
+      cb.addEventListener('change', function () { REF.chosen[p.url] = cb.checked; refReady(); });
+      var path = p.path || '/';
+      sp.innerHTML = '<b>' + A.esc(PAGE_KINDS[p.kind] || 'Page') + '</b> <small>' + A.esc(path.length > 48 ? path.slice(0, 46) + '…' : path) + '</small>';
+      lab.appendChild(cb); lab.appendChild(sp); list.appendChild(lab);
+    });
+    el('aiwCrawlPages').hidden = res.pages.length < 2;
+    el('aiwCrawlProg').hidden = true;
+    if (res.site && res.site.timedOut) refMsg.insertAdjacentText('beforeend', ' (The site was slow, so we stopped after 25 seconds.)');
+  }
+  function readOnePage(relay, u) { // older relays have /fetch only
+    return fetch(relay + '/fetch?url=' + encodeURIComponent(u), { credentials: 'omit', signal: crawlCtl.signal }).then(function (r) {
       if (!r.ok) throw new Error('status ' + r.status);
       return r.text();
-    }).then(function (h) { analyseHtml(h, 'url'); }).catch(function () {
-      refSay(relay ? 'We could not read that page (it may be offline, too big or blocking robots). Paste its source in the "Paste HTML" tab, or upload a screenshot.'
-        : 'That site does not let other pages read it (browsers block this for safety). Open the site, press Ctrl+U (or type view-source: before the address), copy everything and paste it in the "Paste HTML" tab. Or take a screenshot and use the "Screenshot" tab.', 'bad');
-    }).then(function () { clearTimeout(timer); btn.disabled = false; });
+    }).then(function (h) { clearShots(); analyseHtml(h, 'url'); el('aiwCrawlProg').hidden = true; });
+  }
+  el('aiwRefFetch').addEventListener('click', function () {
+    var u = el('aiwRefUrl').value.trim(), btn = this, relay = relayBase();
+    if (!relay) return;
+    if (!/^https?:\/\/[^\s/]+\.[^\s]+/i.test(u)) { if (/^[\w-]+(\.[\w-]+)+/.test(u)) u = 'https://' + u; else { refSay('Type a full web address, like https://example.com', 'bad'); return; } }
+    if (/login|signin|sign-in|account|bank|pay|checkout|wallet|auth/i.test(u)) { refSay('Sign-in, bank and payment pages can\'t be used as a reference.', 'bad'); return; }
+    if (crawlCtl) crawlCtl.abort();
+    crawlCtl = new AbortController(); var my = crawlCtl, timer = setTimeout(function () { my.abort(); }, 40000);
+    btn.disabled = true; refSay(''); el('aiwCrawlPages').hidden = true;
+    el('aiwCrawlProg').hidden = false; el('aiwCrawlBar').value = 0; el('aiwCrawlBar').max = 12; el('aiwCrawlTxt').textContent = 'Reading the home page…';
+    fetch(relay + '/crawl?url=' + encodeURIComponent(u), { credentials: 'omit', signal: my.signal }).then(function (res) {
+      if (res.status === 404) return readOnePage(relay, u);
+      if (!res.ok) return res.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} crawlFail(j && j.error && j.error.message ? 'We could not read that site: ' + j.error.message : ''); });
+      var reader = res.body.getReader(), dec = new TextDecoder(), buf = '', last = null;
+      function line(l) {
+        if (!l.trim()) return; var m; try { m = JSON.parse(l); } catch (e) { return; }
+        if (m.type === 'progress') { el('aiwCrawlBar').max = m.total; el('aiwCrawlBar').value = m.done; el('aiwCrawlTxt').textContent = 'Reading ' + Math.min(m.done + 1, m.total) + ' of ' + m.total + ' pages…'; }
+        else last = m;
+      }
+      function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) { line(buf); if (last && last.type === 'result' && last.pages && last.pages.length) { clearShots(); showCrawl(last); } else crawlFail(last && last.error ? 'We could not read that site: ' + last.error.message : ''); return; }
+          buf += dec.decode(r.value, { stream: true }); var i;
+          while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i)); buf = buf.slice(i + 1); }
+          return pump();
+        });
+      }
+      return pump();
+    }).catch(function (e) { if (my === crawlCtl) crawlFail(e && e.name === 'AbortError' ? 'The site took too long to read.' : ''); })
+      .then(function () { clearTimeout(timer); if (my === crawlCtl) { btn.disabled = false; crawlCtl = null; } });
   });
+
+  // --- screenshots: up to 5, one per page, each labelled with its page type ---
+  var SHOTS = [], SHOT_KINDS = [['home', 'Home page'], ['about', 'About'], ['products', 'Products / shop'], ['product', 'Product page'], ['services', 'Services'], ['contact', 'Contact'], ['blog', 'Blog'], ['gallery', 'Gallery'], ['pricing', 'Pricing'], ['faq', 'FAQ'], ['policy', 'Policy page']];
+  function clearShots() { SHOTS = []; el('aiwShots').textContent = ''; el('aiwRefImg').value = ''; }
+  function shotLabel(a) { var t = []; if (a.hero && HERO_NAMES[a.hero]) t.push(HERO_NAMES[a.hero]); if (a.nav && NAV_NAMES[a.nav]) t.push(NAV_NAMES[a.nav]); if (a.cols) t.push(a.cols + ' per row'); if (a.radius) t.push(a.radius + ' corners'); t.push(a.dark ? 'dark' : 'light'); return t.join(', '); }
+  function shotsChanged() {
+    var list = el('aiwShots'); list.textContent = '';
+    SHOTS.forEach(function (sh, i) {
+      var li = document.createElement('li'), img = document.createElement('img'), sel = document.createElement('select'), info = document.createElement('small'), rm = document.createElement('button');
+      img.src = sh.thumb; img.alt = 'Screenshot ' + (i + 1);
+      sel.setAttribute('aria-label', 'Which page is screenshot ' + (i + 1) + '?');
+      SHOT_KINDS.forEach(function (k) { var o = document.createElement('option'); o.value = k[0]; o.textContent = k[1]; if (k[0] === sh.kind) o.selected = true; sel.appendChild(o); });
+      sel.addEventListener('change', function () { sh.kind = sel.value; shotsChanged(); });
+      info.textContent = shotLabel(sh.a);
+      rm.type = 'button'; rm.className = 'btn ghost'; rm.textContent = 'Remove';
+      rm.addEventListener('click', function () { SHOTS.splice(i, 1); shotsChanged(); });
+      li.appendChild(img); li.appendChild(sel); li.appendChild(info); li.appendChild(rm); list.appendChild(li);
+    });
+    if (!SHOTS.length) { if (REF && REF.kind === 'img') { REF = null; refSay(''); el('aiwRefClear').hidden = true; } return; }
+    var main = SHOTS.filter(function (s) { return s.kind === 'home'; })[0] || SHOTS[0];
+    var an = R ? R.refFromShot(main.a) : A.refFromPalette(main.a);
+    useRef('img', an, { image: main.data, shots: SHOTS.slice() });
+  }
+  function addShot(f) {
+    return new Promise(function (done) {
+      if (!/^image\//.test(f.type)) { refSay('Please choose PNG or JPG images.', 'bad'); return done(); }
+      if (f.size > 15e6) { refSay('One image is very large. Please use images under 15 MB.', 'bad'); return done(); }
+      var img = new Image(), u = URL.createObjectURL(f);
+      img.onload = function () {
+        // analyse at 1280 wide at most (tall full-page shots are cut at 4000 px); send at most 1568 px to the AI
+        var s = Math.min(1, 1280 / img.naturalWidth), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.min(4000, Math.round(img.naturalHeight * s)));
+        var g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, Math.round(img.naturalHeight * s));
+        var a = R ? R.shotAnalyse(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height) : null;
+        var s2 = Math.min(1, 1568 / Math.max(img.naturalWidth, img.naturalHeight)), c2 = document.createElement('canvas');
+        c2.width = Math.max(1, Math.round(img.naturalWidth * s2)); c2.height = Math.max(1, Math.round(img.naturalHeight * s2));
+        c2.getContext('2d').drawImage(img, 0, 0, c2.width, c2.height);
+        var t = document.createElement('canvas'); t.width = 176; t.height = Math.round(176 * Math.min(1.5, img.naturalHeight / img.naturalWidth)); t.getContext('2d').drawImage(img, 0, 0, t.width, img.naturalHeight * t.width / img.naturalWidth);
+        if (!a) a = paletteFrom(g, c.width, c.height);
+        SHOTS.push({ kind: SHOTS.length ? (SHOT_KINDS[SHOTS.length] || SHOT_KINDS[1])[0] : 'home', a: a, data: c2.toDataURL('image/jpeg', 0.82), thumb: t.toDataURL('image/jpeg', 0.7) });
+        URL.revokeObjectURL(u); done();
+      };
+      img.onerror = function () { refSay('One image could not be opened.', 'bad'); URL.revokeObjectURL(u); done(); };
+      img.src = u;
+    });
+  }
   el('aiwRefImg').addEventListener('change', function () {
-    var f = this.files && this.files[0]; if (!f) return;
-    if (!/^image\//.test(f.type)) { refSay('Please choose a PNG or JPG image.', 'bad'); return; }
-    if (f.size > 15e6) { refSay('That image is very large. Please use one under 15 MB.', 'bad'); return; }
-    var img = new Image(), u = URL.createObjectURL(f);
-    img.onload = function () {
-      var c = document.createElement('canvas'), max = 1568, s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-      c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
-      var g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
-      var pal = paletteFrom(g, c.width, c.height), data = c.toDataURL('image/jpeg', 0.82);
-      el('aiwShotImg').src = data; el('aiwShot').hidden = false; URL.revokeObjectURL(u);
-      useRef('img', A.refFromPalette(pal), { image: data });
-    };
-    img.onerror = function () { refSay('That image could not be opened.', 'bad'); URL.revokeObjectURL(u); };
-    img.src = u;
+    var files = [].slice.call(this.files || []), room = 5 - SHOTS.length, inp = this;
+    if (REF && REF.kind !== 'img') { REF = null; SHOTS = []; }
+    if (files.length > room) refSay('Up to 5 screenshots: the first ' + Math.max(0, room) + ' were added.', 'bad');
+    files.slice(0, Math.max(0, room)).reduce(function (p, f) { return p.then(function () { return addShot(f); }); }, Promise.resolve()).then(function () { inp.value = ''; shotsChanged(); });
   });
-  // Palette from a screenshot: the background is the most common colour; the brand colours are the most common saturated ones.
+  // Palette from a screenshot, used only if the renderer did not load.
   function paletteFrom(g, w, h) {
     var d = g.getImageData(0, 0, w, h).data, bins = {}, step = Math.max(1, Math.floor(Math.sqrt(w * h / 40000)));
     for (var y = 0; y < h; y += step) for (var x = 0; x < w; x += step) {
@@ -361,7 +484,18 @@
     var p = vivid[0], a = vivid.filter(function (c) { return p && far(c, p); })[0];
     return { bg: bg ? hex(bg) : '', primary: p ? hex(p) : '', accent: a ? hex(a) : '' };
   }
-  el('aiwRefClear').addEventListener('click', function () { REF = null; refSay(''); this.hidden = true; el('aiwShot').hidden = true; el('aiwRefImg').value = ''; });
+  el('aiwRefClear').addEventListener('click', function () {
+    REF = null; refSay(''); this.hidden = true; clearShots(); el('aiwCrawlPages').hidden = true; el('aiwCrawlProg').hidden = true;
+    if (crawlCtl) { crawlCtl.abort(); crawlCtl = null; }
+  });
+  // Shape the spec from the reference: style hints for every page, and the reference's set of pages.
+  function refShape(spec) {
+    if (!R || !REF) return spec;
+    var crawl = REF.crawl ? { site: REF.crawl.site, pages: REF.crawl.pages.filter(function (p) { return REF.chosen[p.url] !== false; }) } : null;
+    R.refDesign(spec, REF.analysis, crawl);
+    if (REF.shots && REF.shots.length > 1) R.refPages(spec, REF.shots.map(function (sh) { return { kind: sh.kind, title: sh.kind === 'policy' ? 'privacy' : sh.kind, inNav: sh.kind !== 'policy' && sh.kind !== 'product', cols: sh.a.cols || 0 }; }));
+    return spec;
+  }
 
   // ---------- built-in engine ----------
   var COPY_ASK = /\b(?:same|their|exact|identical|original)\s+(?:name|logo|brand|branding|text|content|copy|words|images|photos)\b|\b(?:exact|1:1|pixel[- ]perfect)\s+(?:copy|clone|replica)\b|\bclone\s+(?:it|the site|this site|the website)\s+exactly\b/i;
@@ -377,6 +511,7 @@
     if (REF) {
       spec = A.applyReference(spec, REF.analysis, text);
       if (A.refBrandClash(spec, REF.analysis)) { spec = A.parse(text + ' (named Your Business)'); spec = A.applyReference(spec, REF.analysis, text); }
+      spec = refShape(spec);
     }
     return spec;
   }
@@ -504,6 +639,7 @@
   function explain(e) {
     var s = e.status, k = e.kind;
     if (k === 'refusal') return 'Claude declined to build this' + (e.text ? ' (' + e.text + ')' : '') + '.';
+    if (s === 501 || k === 'not_supported_error') { relayAI = false; paintKey(); return 'AI building is not switched on for this site yet. Paste your own key in AI mode, or use the free built-in engine.'; }
     if (s === 401 || k === 'authentication_error') return 'Your API key was not accepted (401). Check it in AI mode, or forget it to use the free engine.';
     if (s === 402 || k === 'billing_error' || /credit|billing|balance/i.test(e.text)) return 'Your Anthropic account has no credit left' + (e.text ? ': ' + e.text : '') + '. Add credit in the Anthropic Console.';
     if (s === 403 || k === 'permission_error') return 'Your API key is not allowed to use this model (403).';
@@ -514,11 +650,19 @@
     if (k === 'broken') return 'The AI answer did not form a complete web page, even after a retry.';
     return 'The AI request failed' + (s ? ' (' + s + ')' : '') + '.';
   }
+  function refFacts() {
+    var a = REF.analysis, t = [];
+    if (a.hero) t.push('hero layout: ' + a.hero); if (a.nav) t.push('menu layout: ' + a.nav); if (a.cols) t.push(a.cols + ' cards per row'); if (a.radius) t.push(a.radius + ' corners');
+    if (REF.crawl) t.push('pages to make (same kinds as the reference, own titles and text): ' + A._i.uniq(REF.crawl.pages.filter(function (p) { return REF.chosen[p.url] !== false; }).map(function (p) { return p.kind === 'policy' ? 'policy: ' + p.title.split(/\s+[|–—-]\s+/)[0] : p.kind; })).join(', '));
+    if (REF.shots && REF.shots.length > 1) t.push('the screenshots show these pages in order: ' + REF.shots.map(function (x) { return x.kind; }).join(', ') + '; make those pages');
+    return t.length ? ' Also detected: ' + t.join('; ') + '.' : '';
+  }
   function refBlock() {
     if (!REF) return [];
-    if (REF.image) return [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: REF.image.split(',')[1] } }, { type: 'text', text: 'The screenshot above is the REFERENCE website. Copy only its layout and style (section order, hero, grids, cards, colours, font feel, spacing, button shapes). Do not copy its name, logo, images or any of its text.' }];
+    if (REF.shots && REF.shots.length > 1) return REF.shots.map(function (x) { return { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: x.data.split(',')[1] } }; }).concat([{ type: 'text', text: 'The screenshots above are pages of the REFERENCE website. Copy only their layout and style (section order, hero, grids, cards, colours, font feel, spacing, button shapes). Do not copy its name, logo, images or any of its text.' + refFacts() }]);
+    if (REF.image) return [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: REF.image.split(',')[1] } }, { type: 'text', text: 'The screenshot above is the REFERENCE website. Copy only its layout and style (section order, hero, grids, cards, colours, font feel, spacing, button shapes). Do not copy its name, logo, images or any of its text.' + refFacts() }];
     var a = REF.analysis;
-    return [{ type: 'text', text: 'REFERENCE website (copy only structure and style, never its brand name' + (a.brand ? ' "' + a.brand + '"' : '') + ', logo, images or text). Detected: sections ' + (a.sections || []).join(', ') + '; colours ' + JSON.stringify(a.colors || {}) + '; ' + (a.dark ? 'dark' : 'light') + ' look.\n<reference_html>\n' + REF.html + '\n</reference_html>' }];
+    return [{ type: 'text', text: 'REFERENCE website (copy only structure and style, never its brand name' + (a.brand ? ' "' + a.brand + '"' : '') + ', logo, images or text). Detected: sections ' + (a.sections || []).join(', ') + '; colours ' + JSON.stringify(a.colors || {}) + '; ' + (a.dark ? 'dark' : 'light') + ' look.' + refFacts() + '\n<reference_html>\n' + REF.html + '\n</reference_html>' }];
   }
 
   // ---------- build ----------

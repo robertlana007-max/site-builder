@@ -1800,6 +1800,7 @@
       }
       if (!p) return;
       if (rp.v) p.v = Object.assign({}, p.v || {}, rp.v);
+      if (rp.cols && REF_COLS[rp.cols] != null) p.v = Object.assign({}, p.v || {}, { prod: REF_COLS[rp.cols] });
       if (rp.inNav && !seen[p.id]) { seen[p.id] = 1; navOrder.push(p); }
     });
     if (navOrder.length) {
