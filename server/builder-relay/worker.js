@@ -190,6 +190,9 @@ async function readPage(req, env, url) {
 //   {"type":"result","site":{…},"pages":[…]}           (last line; or {"type":"error",…})
 const CRAWL_PAGES = 12, CRAWL_TIMEOUT = 25000, CRAWL_CONCURRENCY = 4, CRAWL_PER_HOUR = 10;
 const CSS_FILES = 4, CSS_MAX = 512 * 1024, HOME_HTML_MAX = 400 * 1024;
+// The order and number of pages of each kind a crawl prefers (the first round takes one of each).
+const KIND_ORDER = ['about', 'products', 'contact', 'product', 'services', 'pricing', 'blog', 'faq', 'gallery', 'reviews', 'policy', 'careers', 'blog-post', 'page'];
+const KIND_CAP = { products: 2, policy: 4, page: 2 };
 const FILE_EXT = /\.(?:pdf|jpe?g|png|gif|webp|avif|svg|ico|bmp|tiff?|zip|rar|7z|gz|tar|mp[34]|m4a|wav|ogg|webm|mov|avi|docx?|xlsx?|pptx?|csv|txt|xml|json|rss|atom|css|js|woff2?|ttf|eot|exe|dmg|apk|ics)$/i;
 
 function decodeEntities(s) {
@@ -217,13 +220,14 @@ function menuLinks(html, base) {
   return out;
 }
 function crawlable(u, home) {
+  if (/\/(?:search|tracking|track-my-order|order-status|wishlist|compare)(?:\/|$)/i.test(u.pathname)) return false;
   return (u.protocol === 'https:' || u.protocol === 'http:') && sameSite(u, home) && !u.search && !FILE_EXT.test(u.pathname) && !badTarget(u) && !!checkUrl(u.toString());
 }
 const KIND_RULES = [
-  ['policy', /privacy|terms|conditions|refund|returns?(?:-policy)?\b|shipping|delivery-info|cookie|legal|policies|disclaimer|imprint|impressum|gdpr|accessibility/],
+  ['policy', /privacy|terms|conditions|refund|returns?(?:-policy)?\b|shipping|delivery-(?:info|policy)|payment-policy|cookie|legal|policies|disclaimer|imprint|impressum|gdpr|accessibility/],
   ['product', /\/products?\/[^/]+$|\/p\/[^/]+$|\/item\/[^/]+$|\/shop\/[^/]+\/[^/]+$/],
   ['products', /\/(?:collections?|shop|store|products?|catalog(?:ue)?|categories|category|range|menu)(?:\/|$)/],
-  ['blog-post', /\/(?:blogs?|news|journal|articles?|posts?|stories)\/.+\/?[^/]+$/],
+  ['blog-post', /\/blogs\/[^/]+\/[^/]+$|\/(?:blog|news|journal|articles?|posts?|stories)\/[^/]+$/],
   ['blog', /\/(?:blogs?|news|journal|articles?|posts?|stories|insights|press)(?:\/|$)/],
   ['about', /\/(?:about|about-us|our-story|story|who-we-are|company|team|mission|history)(?:\/|$)/],
   ['contact', /\/(?:contact|contact-us|get-in-touch|enquir|inquir|find-us|locations?|stores?|visit)/],
@@ -255,23 +259,35 @@ const SEC_WORDS = [
   ['stats', /stats|counter|numbers/], ['blog', /blog|article|news/], ['contact', /contact|map|location/], ['cta', /cta|call-to-action/], ['text', /rich-?text|text-block|about|story/]
 ];
 // Section order: top-level <section> elements and Shopify/WordPress style section wrappers, with their first heading.
+// A wrapper whose only content is another section (no heading or text between them) is merged into it.
 function sectionsOf(html) {
   const body = (/<body\b[\s\S]*$/i.exec(html) || [html])[0];
-  const out = []; const rx = /<(section|header|footer|main|article|aside|div)\b([^>]*)>/gi; let m;
-  while ((m = rx.exec(body)) && out.length < 40) {
-    const tag = m[1].toLowerCase(), at = m[2];
+  const starts = []; const rx = /<(section|header|footer|main|article|aside|div)\b([^>]*)>/gi; let m;
+  while ((m = rx.exec(body)) && starts.length < 80) {
+    const tag = m[1].toLowerCase();
     const cls = (attr(m[0], 'class') + ' ' + attr(m[0], 'id') + ' ' + attr(m[0], 'data-section-type')).toLowerCase();
     const isSec = tag === 'section' || tag === 'header' || tag === 'footer' || /shopify-section|wp-block-cover|wp-block-group|elementor-section|(?:^|\s)section(?:\s|$|-)/.test(cls);
     if (!isSec || /shopify-section-group|section__inner/.test(cls)) continue;
-    let kind = tag === 'footer' || /footer/.test(cls) ? 'footer' : tag === 'header' || /(?:^|[\s-])header/.test(cls) ? 'header' : '';
-    if (!kind) for (const [k, w] of SEC_WORDS) if (w.test(cls)) { kind = k; break; }
-    const after = body.slice(m.index, m.index + 6000);
-    const hm = /<h([1-4])\b[^>]*>([\s\S]*?)<\/h\1\s*>/i.exec(after);
+    const words0 = cls.replace(/shopify-section-group-[\w-]*/g, ' ');
+    let kind = tag === 'footer' || /(?:^|\s)(?:site-|page-|main-)?footer(?:\s|$)/.test(words0) ? 'footer' : tag === 'header' || /(?:^|\s)(?:site-|page-|main-)?header(?:\s|$)/.test(words0) ? 'header' : '';
+    const words = cls.replace(/shopify-section[\w-]*|elementor-section[\w-]*|wp-block-[\w-]*/g, ' ');
+    if (!kind) for (const [k, w] of SEC_WORDS) if (w.test(words)) { kind = k; break; }
+    starts.push({ at: m.index, end: m.index + m[0].length, kind });
+  }
+  const out = []; let carry = '';
+  for (let i = 0; i < starts.length; i++) {
+    const s = starts[i], next = starts[i + 1];
+    const own = body.slice(s.end, next ? next.at : Math.min(body.length, s.end + 6000));
+    const hm = /<h([1-4])\b[^>]*>([\s\S]*?)<\/h\1\s*>/i.exec(own);
     const heading = hm ? textOf(hm[2]).slice(0, 90) : '';
-    if (!kind) kind = heading ? 'content' : 'block';
+    let kind = s.kind || carry;
+    if (next && !heading && textOf(own).length < 20 && s.kind !== 'header' && s.kind !== 'footer') { carry = kind; continue; } // just a wrapper
+    carry = '';
+    if (!kind) { if (!heading && textOf(own).length < 200) continue; kind = 'content'; }
     const prev = out[out.length - 1];
-    if (prev && prev.kind === kind && prev.heading === heading) continue; // nested wrappers of the same section
+    if (prev && prev.kind === kind && (prev.heading === heading || kind === 'footer' || kind === 'header')) continue;
     out.push({ kind, heading });
+    if (out.length >= 40) break;
   }
   return out;
 }
@@ -324,7 +340,9 @@ function analyse(html, u, isHome) {
   const h1 = (outline.find((h) => h.level === 1) || outline[0] || { text: '' }).text;
   const desc = attr((/<meta\b[^>]*name\s*=\s*["']description["'][^>]*>/i.exec(html) || [''])[0], 'content').slice(0, 300);
   const st = styleOf(inlineCss(html));
-  return { url: u.toString(), path: u.pathname, title, description: desc, kind: classify(u, title, h1, isHome), outline, sections: sectionsOf(html), colors: st.colors, fonts: st.fonts, vars: st.vars, words: textOf((/<body\b[\s\S]*$/i.exec(html) || [html])[0]).split(' ').length };
+  const sections = sectionsOf(html);
+  if (!sections.some((s) => !/^(?:announcement|header|footer)$/.test(s.kind))) sections.splice(Math.max(0, sections.findIndex((s) => s.kind === 'footer')) || sections.length, 0, { kind: 'content', heading: h1 });
+  return { url: u.toString(), path: u.pathname, title, description: desc, kind: classify(u, title, h1, isHome), outline, sections, colors: st.colors, fonts: st.fonts, vars: st.vars, words: textOf((/<body\b[\s\S]*$/i.exec(html) || [html])[0]).split(' ').length };
 }
 
 async function crawl(req, env, url) {
@@ -339,6 +357,7 @@ async function crawl(req, env, url) {
 
   (async () => {
     let home = start;
+    const cands = [], picks = {};
     const seen = new Set(), pages = [], skipped = [], navLabels = [], footerLabels = [], cssQueue = [], google = new Set();
     let homeHtml = '';
     const queue = [{ u: start, depth: 0, label: '' }]; seen.add(normUrl(start));
@@ -364,9 +383,28 @@ async function crawl(req, env, url) {
           const key = normUrl(l.u);
           if (seen.has(key)) continue;
           seen.add(key);
-          if (total >= max) { if (skipped.length < 40) skipped.push(key); continue; }
-          total++; queue.push({ u: new URL(key), depth: job.depth + 1, label: l.label });
+          cands.push({ u: new URL(key), depth: job.depth + 1, label: l.label, kind: classify(new URL(key), l.label, '', false), at: cands.length });
         }
+        // Choose the next pages for variety: one or two of each kind before more of the same.
+        const left = max - total;
+        if (left > 0 && cands.length) {
+          const picked = [];
+          for (let round = 0; round < 3 && picked.length < left; round++) {
+            for (const kind of KIND_ORDER) {
+              const used = picks[kind] || 0;
+              const limit = round === 0 ? 1 : round === 1 ? (KIND_CAP[kind] || 1) : Infinity; // one of each, then up to the cap, then anything
+              if (used >= limit) continue;
+              const c = cands.find((x) => x.kind === kind && !x.taken);
+              if (!c) continue;
+              c.taken = true; picks[kind] = used + 1; picked.push(c);
+              if (picked.length >= left) break;
+            }
+          }
+          picked.sort((a, b) => a.at - b.at);
+          for (const c of picked) { total++; queue.push(c); }
+        }
+        cands.filter((c) => !c.taken).forEach((c) => { if (skipped.length < 40 && !skipped.includes(c.u.toString())) skipped.push(c.u.toString()); });
+        cands.length = 0;
         pages.push(page);
       } catch (e) {
         if (job.depth === 0) throw e;
