@@ -19,7 +19,7 @@
   // ---------- which data each tool keeps (slug, or slug:key,key; a bare slug means the key gtn-<slug>) ----------
   // Only data people make themselves. Not here: calculations, device calibrations (compass, spirit level, light meter),
   // places and view choices, cached exchange rates, game boards in progress of a few seconds.
-  var LIST = 'alarm-clock:gtn-alarms appliance-energy-cost-calculator:gtn-appliance-list big-text-display bill-splitter:gtnBillSplit budget-planner:gtnBudget ' +
+  var LIST = 'ai-website-generator alarm-clock:gtn-alarms appliance-energy-cost-calculator:gtn-appliance-list big-text-display bill-splitter:gtnBillSplit budget-planner:gtnBudget ' +
     'business-card-maker:gtnBizCard business-name-generator:gtnBizNameFavs card-maker:gtnGreetingCard cash-book certificate-maker:gtnCertificate cgpa-calculator ' +
     'chart-maker chord-progression-generator citation-generator:gtn-citations code-playground:gtn-playground color-identifier color-palette-generator:gtnPalettes ' +
     'coloring-pages countdown-timer:gtn-countdown cover-letter-maker currency-converter:gtn-cc2-manual debt-payoff-calculator:gtn-debtpayoff-v1 debt-tracker:gtnDebtLedger ' +

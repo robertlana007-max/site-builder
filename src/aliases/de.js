@@ -1,6 +1,7 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: de
 module.exports = {
+"ai-website-generator":["ki website generator","website mit ki erstellen","homepage generator","webseite automatisch erstellen","ki homepage baukasten"],
 "audio-volume-booster":["lautstärke erhöhen","audio lauter machen","audio normalisieren","video lauter machen"],
 "family-tree-maker":["stammbaum erstellen","stammbaum","familienstammbaum","ahnentafel"],
 "org-chart-maker":["organigramm erstellen","organigramm","organisationsdiagramm","firmenstruktur"],

@@ -1,6 +1,7 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: id
 module.exports = {
+"ai-website-generator":["generator website ai","buat website dengan ai","bikinin website","pembuat web otomatis","website dari deskripsi"],
 "audio-volume-booster":["memperbesar suara audio","menaikkan volume mp3","memperkeras suara video","normalisasi audio"],
 "family-tree-maker":["silsilah keluarga","pohon keluarga","membuat silsilah keluarga","bagan silsilah"],
 "org-chart-maker":["struktur organisasi","bagan organisasi","membuat struktur organisasi","org chart"],

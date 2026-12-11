@@ -1,6 +1,7 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: tr
 module.exports = {
+"ai-website-generator":["yapay zeka site oluşturucu","ai web sitesi yapıcı","bana site yap","otomatik web sitesi","web sitesi üretici"],
 "audio-volume-booster":["ses yükseltme","mp3 sesini artırma","video sesini yükseltme","ses normalleştirme"],
 "family-tree-maker":["soy ağacı","aile ağacı","soy ağacı oluştur","şecere"],
 "org-chart-maker":["organizasyon şeması","organizasyon şeması oluştur","şirket yapısı","organigram"],

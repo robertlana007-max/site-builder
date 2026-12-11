@@ -1,6 +1,7 @@
 // Search aliases for the site finder. Generated data; one entry per tool slug.
 // Language: ja
 module.exports = {
+"ai-website-generator":["ai ホームページ作成","ai ウェブサイト生成","文章からサイト作成","ホームページ 自動作成","ai サイトビルダー"],
 "audio-volume-booster":["音量を上げる","音声 音量 調整","動画 音量 上げる","ノーマライズ"],
 "family-tree-maker":["家系図","家系図 作成","家系図 無料","ファミリーツリー"],
 "org-chart-maker":["組織図","組織図 作成","体制図","組織図 テンプレート"],
