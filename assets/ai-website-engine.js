@@ -1468,7 +1468,7 @@
       var a = esc(e[0]), b = esc(e[1]), rx = new RegExp(a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), e[2] ? 'gi' : 'g');
       for (var i = 0; i < parts.length; i += 2) parts[i] = parts[i].replace(rx, b);
       // the page title follows the visible text too
-      for (var j = 1; j < parts.length; j += 2) if (/^<title|^<meta name="description"|^<meta property="og:/.test(parts[j])) parts[j] = parts[j].replace(rx, b);
+      for (var j = 1; j < parts.length; j += 2) if (/^<title|^<meta (?:name|property)="(?:description|og:|twitter:)|^<div class="page"/.test(parts[j])) parts[j] = parts[j].replace(rx, b); // page titles (data-title) too
     });
     return parts.join('');
   }
