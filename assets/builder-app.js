@@ -65,9 +65,11 @@
   function fillThumb(box) {
     var spec = A.parse(box.getAttribute('data-prompt')), f = document.createElement('iframe');
     f.setAttribute('sandbox', ''); f.setAttribute('tabindex', '-1'); f.setAttribute('aria-hidden', 'true'); f.setAttribute('loading', 'lazy');
-    f.srcdoc = A.render(spec).replace(/<script[\s\S]*?<\/script>/gi, '').replace('<head>', '<head><style>.rv{opacity:1!important;transform:none!important}</style>');
+    f.srcdoc = still(A.render(spec));
     box.appendChild(f); sizeThumb(box);
   }
+  // a thumbnail runs no code at all: no scripts and no inline handlers (the frame is sandboxed without scripts)
+  function still(h) { return h.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son[a-z]+="[^"]*"/gi, '').replace('<head>', '<head><style>.rv{opacity:1!important;transform:none!important}</style>'); }
   function sizeThumb(box) { var f = box.querySelector('iframe'); if (f) f.style.transform = 'scale(' + (box.clientWidth / 1280) + ')'; }
   function paintTpls(cat) {
     var g = el('stTpls'); g.textContent = '';
@@ -435,7 +437,7 @@
   function fillGal(b) {
     var spec = galSpecs[+b.getAttribute('data-i')]; if (!spec) return;
     var f = document.createElement('iframe'); f.setAttribute('sandbox', ''); f.setAttribute('tabindex', '-1'); f.setAttribute('aria-hidden', 'true');
-    f.srcdoc = render(spec).replace(/<script[\s\S]*?<\/script>/gi, '').replace('<head>', '<head><style>.rv{opacity:1!important;transform:none!important}</style>');
+    f.srcdoc = still(render(spec));
     b.insertBefore(f, b.firstChild); sizeThumb(b);
   }
   function paintGal() {
