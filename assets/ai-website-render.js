@@ -230,7 +230,7 @@
     if (spec.radius === 'pill') D.rb = 999; else if (spec.radius === 'square') { D.rb = 0; D.r = Math.min(D.r, 4); } else if (spec.radius === 'round') { D.rb = Math.max(D.rb, 14); D.r = Math.max(D.r, 16); }
     D.density = o.density || pick(r, [0.86, 1, 1, 1.12]);
     D.bg = o.bg || pick(r, S0.bgs); D.ph = o.ph || pick(r, S0.phs); D.orn = o.orn != null ? o.orn : r() < 0.5;
-    D.swaps = spec.orderUser ? 0 : Math.floor(r() * 3);
+    D.swaps = spec.orderUser || RF ? 0 : Math.floor(r() * 3); // a reference's section order is kept as it is
     D.or = r;
     D.tone = (spec.design && spec.design.tone) || ''; D.ps = (spec.design && spec.design.ps) || 0;
     D.photos = !(spec.design && spec.design.photos === false);
@@ -272,7 +272,9 @@
   function palette(spec, D) {
     var S0 = D.S, mood = S0.pal, M = MOOD[mood] || MOOD.natural, user = spec.colors && spec.colors.user, r = rng(D.seed ^ 0xabc);
     var pa = harmony(D.hue, D.scheme, r, mood), p = pa[0], a = pa[1];
-    if (user) { p = spec.colors.primary || p; a = spec.colors.accent || a; }
+    var RFc = !user && spec.refD && spec.refD.primary ? spec.refD : null; // a reference site's brand colours are used as they are
+    if (RFc) { user = true; p = RFc.primary; a = RFc.accent || a; }
+    else if (user) { p = spec.colors.primary || p; a = spec.colors.accent || a; }
     if (mood === 'mono' && !user) { p = '#111111'; a = okToHex(0.6, 0.02, D.hue); }
     if (mood === 'swiss' && !user && D.scheme !== 'mono') p = okToHex(0.55, 0.21, [27, 250, 145, 60][Math.floor(r() * 4)]);
     if (mood === 'deco' && !user) { p = '#c9a24b'; a = '#e7d29b'; }
@@ -1207,7 +1209,7 @@
 
   // ---------- CSS ----------
   function rgba(h, a) { var c = rgb(h); return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
-  function vars(x) { return ['bg', 'sf', 'card', 'tx', 'mu', 'ln', 'ln2', 'pt', 'at', 'pb', 'pc', 'ab', 'ac', 'mup', 'lnp', 'soft', 'soft2', 'tint', 'st', 'dk', 'dtx', 'dmu', 'dln', 'dpt', 'ok', 'bad'].map(function (k) { return '--' + k + ':' + x[k]; }).join(';') + ';--glow:' + rgba(x.p, 0.35) + ';--g1:' + rgba(x.p, 0.22) + ';--g2:' + rgba(x.a, 0.22); }
+  function vars(x) { return ['bg', 'sf', 'card', 'tx', 'mu', 'ln', 'ln2', 'pt', 'at', 'pb', 'pc', 'ab', 'ac', 'mup', 'lnp', 'soft', 'soft2', 'tint', 'st', 'dk', 'dtx', 'dmu', 'dln', 'dpt', 'ok', 'bad'].map(function (k) { return '--' + k + ':' + x[k]; }).join(';') + ';--p:' + x.p + ';--a:' + x.a + ';--glow:' + rgba(x.p, 0.35) + ';--g1:' + rgba(x.p, 0.22) + ';--g2:' + rgba(x.a, 0.22); }
   function fontStack(ctx, key) {
     if (key.charAt(0) === '@') { var e = EMB[key.slice(1)]; if (e && FONT_DATA[key.slice(1)]) { ctx.fontFaces.push('@font-face{font-family:"' + e[0] + '";src:url(' + FONT_DATA[key.slice(1)] + ') format("woff2");font-weight:' + e[2] + ';font-display:swap}'); return '"' + e[0] + '",' + FS.serif; } return key === '@kalam' || key === '@dancing' ? FS.hand : key === '@playfair' ? FS.didone : FS.condensed; }
     return FS[key] || FS.system;
