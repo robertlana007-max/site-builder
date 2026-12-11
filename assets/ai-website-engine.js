@@ -896,7 +896,9 @@
     cta: 'call to action|cta|banner',
     rsvp: 'rsvp'
   };
-  var KIND_WORD = {}; Object.keys(SECTION_WORDS).forEach(function (k) { KIND_WORD[k] = new RegExp('(?<![\\p{L}])(?:' + SECTION_WORDS[k] + ')(?![\\p{L}])', 'iu'); });
+  var KIND_WORD = {};
+  function KIND_WORD_RESET() { Object.keys(SECTION_WORDS).forEach(function (k) { KIND_WORD[k] = new RegExp('(?<![\\p{L}])(?:' + SECTION_WORDS[k] + ')(?![\\p{L}])', 'iu'); }); }
+  KIND_WORD_RESET();
   function sectionFromWord(w) { w = String(w || '').toLowerCase().trim(); for (var k in KIND_WORD) if (KIND_WORD[k].test(w)) return k; return null; }
 
   function parseItems(text, cur) {
@@ -1696,6 +1698,7 @@
     var bad = checkSafety(text); if (bad) return { spec: spec0, ok: false, refused: true, msg: bad };
     var clauses = text.split(SPLIT).map(function (s) { return s.trim(); }).filter(Boolean);
     clauses.forEach(function (cl) { var r = editOne(spec, cl); if (r === true) return; if (typeof r === 'string') done.push(r); else fail.push(cl); });
+    if (!done.length && HOOKS.fallback) { var fb = HOOKS.fallback(spec, text); if (fb) return { spec: spec, ok: true, partial: true, custom: true, msg: fb }; }
     if (!done.length) return { spec: spec0, ok: false, msg: 'I couldn\'t do “' + text + '” with the built-in engine. Try saying it another way, for example “make the buttons green”, “add a FAQ section”, “change the name to Sunrise Bakery” or “change Welcome to Hello”. For free-form changes, switch on AI mode.' };
     var msg = 'Done: ' + done.join('; ') + '.';
     if (fail.length) msg += ' I couldn\'t do “' + fail.join('”, “') + '” with the built-in engine; try other words or AI mode.';
@@ -1703,6 +1706,10 @@
   }
 
   function editOne(spec, o) {
+    for (var hi = 0; hi < HOOKS.edit.length; hi++) { var hr = HOOKS.edit[hi](spec, o); if (hr != null) return hr; }
+    return editCore(spec, o);
+  }
+  function editCore(spec, o) {
     var c = o.toLowerCase().replace(/[“”]/g, '"').replace(/[‘’]/g, '\''), m, t = TYPES[spec.type], q = o.replace(/[“”]/g, '"').replace(/[‘’]/g, '\'');
     // name
     if ((m = /(?:change|set|update|make|switch)\s+(?:the\s+)?(?:business\s+|site\s+|shop\s+|store\s+|company\s+|brand\s+|website\s+|restaurant\s+|my\s+)?name\s+(?:to|as|into|=|:)\s*(.+)$/i.exec(q)) || (m = /^rename\s+(?:it\s+|the\s+(?:site|business|website|shop)\s+)?(?:to\s+|as\s+)?(.+)$/i.exec(q)) || (m = /^(?:call it|name it|the name (?:should be|is))\s+(.+)$/i.exec(q)) || (m = /naam\s+(?:badal\s*(?:kar)?\s*(?:ke|kay|k)?\s+)?(.+?)\s+(?:rakh|kar)\s*(?:do|dein|dain|den)?$/i.exec(q))) {
@@ -2095,7 +2102,16 @@
     return problems;
   }
 
-  var API = { parse: parse, render: render, edit: edit, editHtml: editHtml, checkSafety: checkSafety, isBrandName: isBrandName, analyseReference: analyseReference, refFromPalette: refFromPalette, applyReference: applyReference, refBrandClash: refBrandClash, cleanReferenceHtml: cleanReferenceHtml, validate: validate, slug: slug, esc: esc, TYPES: TYPES, types: ORDER.slice(), L: L, findColors: findColors, countText: countText, REFUSAL: REFUSAL };
+  // Hooks let the add-on files (types, renderer) extend the engine without changing it.
+  var HOOKS = { render: null, parse: [], edit: [], fallback: null };
+  function parseX(prompt, opts) { var spec = parse(prompt, opts); HOOKS.parse.forEach(function (f) { try { f(spec, String(prompt || '')); } catch (e) { } }); return spec; }
+  function renderX(spec, o) { return HOOKS.render ? HOOKS.render(spec, o) : render(spec); }
+  var API = { parse: parseX, render: renderX, renderClassic: render, edit: edit, editHtml: editHtml, checkSafety: checkSafety, isBrandName: isBrandName, analyseReference: analyseReference, refFromPalette: refFromPalette, applyReference: applyReference, refBrandClash: refBrandClash, cleanReferenceHtml: cleanReferenceHtml, validate: validate, slug: slug, esc: esc, TYPES: TYPES, types: ORDER.slice(), L: L, findColors: findColors, countText: countText, REFUSAL: REFUSAL };
+  API._hooks = HOOKS;
+  API._i = { esc: esc, icon: icon, IC: IC, mix: mix, lum: lum, contrast: contrast, sat: sat, hue: hue, rng: rng, pick: pick, shuffle: shuffle, hash: hash, clone: clone, slug: slug, cap: cap, titleCase: titleCase, trimPunct: trimPunct, uniq: uniq,
+    initials: initials, waNumber: waNumber, money: money, fill: fill, TYPES: TYPES, ORDER: ORDER, T: T, fmtDate: fmtDate, findDate: findDate, hex2rgb: hex2rgb, rgb2hex: rgb2hex, content: content, L: L, L_: L_, curFrom: curFrom, parseItems: parseItems,
+    sectionFromWord: sectionFromWord, KIND_LABEL: KIND_LABEL, SECTION_WORDS: SECTION_WORDS, PAGE_KIND: PAGE_KIND, WA_ICON: WA_ICON, applyTextEdits: applyTextEdits, editCore: editCore, addKind: addKind, removeKind: removeKind, kindIn: kindIn, itemsOf: itemsOf, label: label,
+    resetKeywords: function () { ALLKW = null; KIND_WORD_RESET(); }, REM_W: REM_W, ADD_W: ADD_W, STYLE_WORDS: STYLE_WORDS, DIAL: DIAL, CUR_RX: CUR_RX };
   G.AISite = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
