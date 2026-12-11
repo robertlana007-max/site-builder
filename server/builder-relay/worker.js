@@ -1,22 +1,18 @@
-// GetToolNest builder relay: lets the AI Website Generator use Claude without visitors needing a key.
+// GetToolNest builder relay for the AI Website Generator. See README.md.
 //
-// The Anthropic key lives only in a Cloudflare secret named ANTHROPIC_API_KEY, never in this
-// file and never in the website.
+//   GET  /                 -> {"generate": true|false, "fetch": true, "crawl": true, "maxPages": 12}
+//   GET  /fetch?url=…      -> one public page's HTML (max 2 MB, 10 s), scripts removed
+//   GET  /crawl?url=…      -> a whole site (home + nav/footer pages, max 12, 25 s), streamed as
+//                             newline-separated JSON: progress lines, then structure and style per page
+//   POST /generate         -> Claude, streaming; ONLY when the ANTHROPIC_API_KEY secret is set,
+//                             otherwise 501 (a fetch-only relay needs no AI key at all)
 //
-//   POST /generate   body: { system, messages, max_tokens?, output_config? }
-//       -> forwards to https://api.anthropic.com/v1/messages with a fixed model, streaming,
-//          and streams the answer (server-sent events) straight back.
-//   GET  /          -> {"generate": true|false, "fetch": true, "crawl": true}: what this relay can do
-//   GET  /fetch?url=https://example.com
-//       -> the HTML of a public web page (GET only, http/https, max 2 MB, 10 s), with scripts
-//          removed, so the generator can copy its layout and style. Private and local addresses
-//          are refused.
+// The Anthropic key lives only in a Cloudflare secret, never in this file or the website.
+// Limits: requests only from the GetToolNest origins, per-IP rate limits, size and time caps,
+// no private/local addresses (every redirect re-checked), no login/cart/checkout/account pages.
 //
-// Limits: requests only from the GetToolNest origins, a per-IP rate limit, a body size cap and
-// a max_tokens cap, so a stranger cannot run up the bill.
-//
-// NOT TESTED / NOT DEPLOYED: this file was written without a Cloudflare account to run it on.
-// Deploy it, try the generator with AI mode and no key, and check the Anthropic usage page.
+// Tested in Node 22 with a fetch mock and fixtures, and in `wrangler dev` (workerd) against a real
+// shop site. Not yet run on Cloudflare itself.
 
 const ORIGINS = ['https://gettoolnest.xyz', 'https://www.gettoolnest.xyz'];
 const MODEL = 'claude-opus-5-5';
