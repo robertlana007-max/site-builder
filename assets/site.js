@@ -325,7 +325,7 @@
     }
     function build() {
       var AL = window.TOOL_ALIASES || {};
-      index = (window.TOOLS || []).map(function (t) {
+      index = (window.STUDIO_ENTRY ? [window.STUDIO_ENTRY] : []).concat(window.TOOLS || []).map(function (t) {
         if (AL[t[0]] && !t[5]) t = t.concat([AL[t[0]]]);
         var name = norm(t[1]), extra = norm(t[2] + ' ' + t[4] + ' ' + t[0]), alias = norm(t[5] || '');
         var toks = {}; (name + ' ' + extra + ' ' + alias).split(/[ |]+/).forEach(function (w) { if (w) toks[w] = 1; });

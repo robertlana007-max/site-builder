@@ -138,6 +138,7 @@ function ad(slot) {
 const LANGS = [['en', 'English'], ['ur', 'اردو'], ['hi', 'हिन्दी'], ['ar', 'العربية'], ['es', 'Español'], ['fr', 'Français'], ['pt', 'Português'], ['de', 'Deutsch'], ['id', 'Indonesia'], ['tr', 'Türkçe'], ['ru', 'Русский'], ['bn', 'বাংলা'], ['zh-CN', '中文'], ['ja', '日本語'], ['ko', '한국어'], ['it', 'Italiano'], ['fa', 'فارسی'], ['vi', 'Tiếng Việt'], ['th', 'ไทย'], ['sw', 'Kiswahili'], ['nl', 'Nederlands'], ['pl', 'Polski'], ['ms', 'Melayu'], ['pa', 'ਪੰਜਾਬੀ']];
 
 // Header links to the main sections of the home page.
+const HAS_BUILDER = fs.existsSync(path.join(ROOT, 'src/builder.html'));
 const NAV = [['PDF tools', 'PDF'], ['Image tools', 'Image'], ['Finance calculators', 'Finance'], ['Calculators', 'Calculators'], ['Developer tools', 'Developer']];
 const catId = c => c.toLowerCase().replace(/[^a-z]+/g, '-');
 
@@ -206,7 +207,7 @@ ${head}
 <body${bodyClass ? ` class="${bodyClass}"` : ''}>
 <header class="site-header"><div class="wrap">
   <a class="logo" href="${rel || './'}"><img src="${rel}assets/favicon.svg" alt="" width="30" height="30"><span class="notranslate" translate="no">${esc(cfg.siteName)}</span></a>
-  <nav class="mainnav" aria-label="Sections">${NAV.map(([cat, label]) => `<a href="${rel}#${catId(cat)}">${label}</a>`).join('')}<a class="navcharts" href="${rel}charts/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v4M7 15v6M17 3v6M17 17v4"/><rect x="5" y="7" width="4" height="8" rx=".5"/><rect x="15" y="9" width="4" height="8" rx=".5"/></svg><span>Live Charts</span></a><a href="${rel}guides/">Guides</a><a class="navapp" href="${rel}app/" title="Get the app: Windows, Android, iPhone">${icon('phone')}<span>App</span></a></nav>
+  <nav class="mainnav" aria-label="Sections">${NAV.map(([cat, label]) => `<a href="${rel}#${catId(cat)}">${label}</a>`).join('')}<a class="navcharts" href="${rel}charts/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v4M7 15v6M17 3v6M17 17v4"/><rect x="5" y="7" width="4" height="8" rx=".5"/><rect x="15" y="9" width="4" height="8" rx=".5"/></svg><span>Live Charts</span></a>${HAS_BUILDER ? `<a class="navcharts navstudio" href="${rel}builder/" title="Website Studio: make a website"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Studio</span></a>` : ''}<a href="${rel}guides/">Guides</a><a class="navapp" href="${rel}app/" title="Get the app: Windows, Android, iPhone">${icon('phone')}<span>App</span></a></nav>
   <span class="sp"></span>
   <button class="hbtn" id="palBtn" aria-label="Search tools">${icon('search')}<span>Search</span></button>
   <button class="hbtn" id="langBtn" aria-label="Choose language" aria-haspopup="true" aria-expanded="false">${icon('globe')}<span class="notranslate" translate="no">EN</span></button>
@@ -282,7 +283,7 @@ ${body}
 <footer class="site-footer"><div class="wrap">
   <div class="foot-grid">
     ${footCols.map(col => `<div><h2>${esc(col.title)}</h2>${col.items.map(t => `<a href="${rel}${t.slug}/">${esc(t.name)}</a>`).join('')}</div>`).join('\n    ')}
-    <div><h2>Site</h2><a href="${rel}charts/">Live Charts</a><a href="${rel}guides/">Guides and tutorials</a><a href="${rel}app/">Get the app</a><a href="${rel}about/">About</a><a href="${rel}contact/">Contact</a><a href="${rel}privacy/">Privacy</a><a href="${rel}terms/">Terms</a></div>
+    <div><h2>Site</h2><a href="${rel}charts/">Live Charts</a>${HAS_BUILDER ? `<a href="${rel}builder/">Website Studio</a>` : ''}<a href="${rel}guides/">Guides and tutorials</a><a href="${rel}app/">Get the app</a><a href="${rel}about/">About</a><a href="${rel}contact/">Contact</a><a href="${rel}privacy/">Privacy</a><a href="${rel}terms/">Terms</a></div>
   </div>
   <div class="foot-bottom">© ${YEAR} ${esc(cfg.siteName)}. ${tools.length} free tools that run in your browser.</div>
 </div></footer>
@@ -304,7 +305,7 @@ const FR = require('./src/filerouter-build.js')({ ROOT, tools, write, cfg, asset
 const I18N = require('./src/i18n-build.js')({ ROOT, tools, write, assetV, ALL: LANGS });
 
 // Search index used by the finder, the palette and the "My tools" lists.
-write('assets/tools-index.js', 'window.TOOLS=' + JSON.stringify(tools.map(t => [t.slug, t.name, t.cat, COLOR[t.cat], t.card])) + ';\n');
+write('assets/tools-index.js', 'window.TOOLS=' + JSON.stringify(tools.map(t => [t.slug, t.name, t.cat, COLOR[t.cat], t.card])) + ';\n' + (HAS_BUILDER ? 'window.STUDIO_ENTRY=' + JSON.stringify(['builder', 'Website Studio', 'Developer tools', '#7c3aed', 'Make a full website from a prompt, with all pages.', 'website builder|ai website generator|make a website|create website|website maker|web design|online store|shop website|landing page|website banao|website bnao|site builder|homepage']) + ';\n' : ''));
 // Search aliases (other names, common typos, other languages), loaded only when someone uses the search box.
 {
   // src/aliases/core.js = English names, typos, task phrases (+ __synonyms); src/aliases/<lang>.js = one file per language.
@@ -369,6 +370,7 @@ write('index.html', layout({
   <div class="finder">${icon('search')}<input type="search" id="toolSearch" placeholder="Search in any language, e.g. “merge pdf” or “unir pdf”" aria-label="Search tools" autocomplete="off"><div class="f-list" id="heroResults" hidden></div></div>
   <p class="fr-home"><button class="btn fr-open" type="button" data-fr-open><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13l3-3 3 3"/></svg>Open a file</button><span>or drop any file on this page, and we show you what you can do with it</span></p>${'' /* filerouter */}
   <p class="popular">Popular: ${popular.map(t => `<a href="${t.slug}/">${esc(t.name)}</a>`).join('')}</p>
+  ${HAS_BUILDER ? `<a class="charts-news studio-news" href="builder/"><span class="cn-ic" aria-hidden="true">✨</span><span class="cn-txt"><b>New: Website Studio</b><span>Make a complete website from one sentence. Describe your shop, restaurant, portfolio or business and get every page, including about, contact, refund, privacy and terms, with real photos. Change anything by chatting, press New design for a fresh look, and download the HTML. Free, no sign-up, no code.</span></span><em>Open Website Studio →</em></a>` : ''}
   <a class="charts-news" href="charts/"><span class="cn-ic" aria-hidden="true">📈</span><span class="cn-txt"><b>New: free live trading charts</b><span>Follow crypto, gold and forex prices live on professional candlestick charts. Tools that other charting websites charge for are completely free here, including drawing tools, indicators, take profit and stop loss, paper trading, price alerts and bar replay. Draw on your charts and mark them up however you like. You can start right away, no sign-up needed. <b class="cn-keep">Please sign up, it is free.</b> With an account, your charts, drawings, indicators, alerts and settings are saved and appear on every phone or computer where you sign in. Without one, they stay only in this browser and can be lost. We add new features all the time.${cfg.contactEmail ? ' Missing something you need? Email us at ' + esc(cfg.contactEmail) + ' and we will add it.' : ''}</span></span><em>Open Live Charts →</em></a>
   <ul class="trust"><li>${icon('check')}100% free</li><li>${icon('check')}Unlimited use</li><li>${icon('check')}Files stay on your device</li><li>${icon('check')}Works on your phone</li></ul>
   ${cfg.contactEmail ? `<div class="ask"><span class="ask-ic" aria-hidden="true">💌</span><p>Want something new added to a tool, or need a brand-new tool on the website? Just email us and we will make it for you.</p><a class="btn" href="mailto:${esc(cfg.contactEmail)}?subject=${encodeURIComponent('Idea for ' + cfg.siteName)}">Email us</a></div>` : ''}
@@ -1102,7 +1104,6 @@ write('charts/index.html', fs.readFileSync(path.join(ROOT, 'src/charts.html'), '
   .replace('</head>', ogMeta({ title: 'Live Charts - Free Live Crypto, Gold and Forex Charts', desc: 'Live candlestick charts with drawing tools, indicators, TP/SL tools, paper trading and alerts.', url: SITE + '/charts/', key: 'charts', alt: `Live Charts on ${cfg.siteName}: free live crypto, gold and forex candlestick charts` }) + '\n</head>')
   .split('{{SITE}}').join(SITE).split('{{FIREBASE}}').join(JSON.stringify(cfg.firebase && cfg.firebase.apiKey ? cfg.firebase : null)).split('{{CHARTSAPI}}').join(JSON.stringify(cfg.chartsApi || '')).split('{{OANDA}}').join(JSON.stringify(cfg.oandaToken || '')));
 // [builder] The website generator studio is its own full-screen page (src/builder.html), like Live Charts.
-const HAS_BUILDER = fs.existsSync(path.join(ROOT, 'src/builder.html'));
 if (HAS_BUILDER) write('builder/index.html', fs.readFileSync(path.join(ROOT, 'src/builder.html'), 'utf8').replace(/<meta property="og:[^>]*>\n?/g, '')
   .replace('</head>', ogMeta({ title: 'AI Website Builder - Make a Website from a Prompt, Free', desc: 'Describe your website and get a complete, editable site with all pages, then download the HTML. Free, no sign-up.', url: SITE + '/builder/', key: 'ai-website-generator', alt: `AI Website Builder on ${cfg.siteName}` }) + '\n</head>')
   .split('{{SITE}}').join(SITE).split('{{FIREBASE}}').join(JSON.stringify(cfg.firebase && cfg.firebase.apiKey ? cfg.firebase : null)).split('{{BUILDERAPI}}').join(JSON.stringify(cfg.builderApi || '')).split('{{CONTACT}}').join(cfg.contactEmail || ''));
