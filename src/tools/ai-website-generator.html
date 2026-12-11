@@ -168,9 +168,10 @@
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
   function relayBase() { var r = window.GTN_BUILDER_API; return typeof r === 'string' && /^https:\/\//.test(r) ? r.replace(/\/+$/, '') : ''; }
   function getKey() { return (lsGet(AKEY) || '').trim(); }
-  // A relay may read web pages only (no AI key on it): GET / says {"generate": false}. Until it answers, assume AI is on.
-  var relayAI = !!relayBase();
-  if (relayBase() && window.fetch) fetch(relayBase() + '/', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.generate === false) { relayAI = false; if (typeof paintKey === 'function') paintKey(); } }).catch(function () {});
+  // Our relay may only read web pages (no AI key on it). AI building goes through it only after GET / says {"generate": true};
+  // until then, and whenever it says false or cannot be reached, AI mode needs the visitor's own key and /generate is never called.
+  var relayAI = false;
+  if (relayBase() && window.fetch) fetch(relayBase() + '/', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { relayAI = !!(j && j.generate === true); if (typeof paintKey === 'function') paintKey(); }).catch(function () {});
   function aiReady() { return useAi.checked && !!(getKey() || relayAI); }
   function titleOf(html) { var m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html || ''); var d = document.createElement('textarea'); d.innerHTML = m ? m[1] : ''; return d.value.split(/\s[|–—-]\s/)[0].trim(); }
 
@@ -330,7 +331,8 @@
     if (an.cols) parts.push(an.cols + ' cards per row');
     parts.push((an.dark ? 'dark' : 'light') + ' look');
     if (an.font) parts.push(an.font + ' font');
-    refMsg.innerHTML = 'Reference ready. ' + A.esc(parts.join(', ')) + ' <span class="aiw-sw">' + swatches(an.colors || {}) + '</span>. We copy the layout and style, not their content or logo.';
+    var sw = swatches(an.colors || {});
+    refMsg.innerHTML = 'Reference ready. ' + A.esc(parts.join(', ')) + (sw ? ' <span class="aiw-sw">' + sw + '</span>' : '') + '. We copy the layout and style, not their content or logo.';
     refMsg.className = 'msg ok';
     el('aiwRefClear').hidden = false;
   }
@@ -363,7 +365,11 @@
     var home = res.pages[0];
     var an = res.homeHtml ? parseHtml(res.homeHtml) : null;
     if (!an) { crawlFail(); return; }
-    if (R) an = R.refFromShot({ hero: '', nav: '' }, an);
+    if (R) {
+      an = R.refFromShot({ hero: '', nav: '' }, an);
+      var cc = R.crawlColors(res.site); if (cc.primary) { an.colors.primary = cc.primary; an.colors.accent = cc.accent || an.colors.accent; }
+      if (!an.font) an.font = R.fontFeel(res.site.fonts);
+    }
     var chosen = {};
     res.pages.forEach(function (p) { chosen[p.url] = p.kind !== 'page' && p.kind !== 'blog-post'; });
     if (!useRef('url', an, { html: A.cleanReferenceHtml(res.homeHtml, 40000), crawl: res, chosen: chosen })) return;
@@ -373,7 +379,8 @@
       cb.type = 'checkbox'; cb.checked = chosen[p.url]; cb.disabled = p === home;
       cb.addEventListener('change', function () { REF.chosen[p.url] = cb.checked; refReady(); });
       var path = p.path || '/';
-      sp.innerHTML = '<b>' + A.esc(PAGE_KINDS[p.kind] || 'Page') + '</b> <small>' + A.esc(path.length > 48 ? path.slice(0, 46) + '…' : path) + '</small>';
+      var nm = PAGE_KINDS[p.kind] || 'Page'; if (p.kind === 'policy' && p.title) nm = p.title.split(/\s+[|–—-]\s+/)[0].slice(0, 40);
+      sp.innerHTML = '<b>' + A.esc(nm) + '</b> <small>' + A.esc(path.length > 48 ? path.slice(0, 46) + '…' : path) + '</small>';
       lab.appendChild(cb); lab.appendChild(sp); list.appendChild(lab);
     });
     el('aiwCrawlPages').hidden = res.pages.length < 2;
@@ -552,7 +559,8 @@
       headers['x-api-key'] = key; headers['anthropic-version'] = '2026-10-21';
       headers['anthropic-dangerous-direct-browser-access'] = 'true'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
       body.model = MODEL; body.fallbacks = 'default';
-    } else url = relay + '/generate';
+    } else if (relayAI) url = relay + '/generate';
+    else return Promise.reject(new AIError('authentication_error', 401, 'no key'));
     return fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body), signal: ctl.signal, credentials: 'omit' }).catch(function (e) {
       if (e && e.name === 'AbortError') throw e;
       throw new AIError('network', 0);

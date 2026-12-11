@@ -1101,6 +1101,11 @@ write('404.html', layout({
 write('charts/index.html', fs.readFileSync(path.join(ROOT, 'src/charts.html'), 'utf8').replace(/<meta property="og:[^>]*>\n?/g, '') // [ogimages] full link-preview tags
   .replace('</head>', ogMeta({ title: 'Live Charts - Free Live Crypto, Gold and Forex Charts', desc: 'Live candlestick charts with drawing tools, indicators, TP/SL tools, paper trading and alerts.', url: SITE + '/charts/', key: 'charts', alt: `Live Charts on ${cfg.siteName}: free live crypto, gold and forex candlestick charts` }) + '\n</head>')
   .split('{{SITE}}').join(SITE).split('{{FIREBASE}}').join(JSON.stringify(cfg.firebase && cfg.firebase.apiKey ? cfg.firebase : null)).split('{{CHARTSAPI}}').join(JSON.stringify(cfg.chartsApi || '')).split('{{OANDA}}').join(JSON.stringify(cfg.oandaToken || '')));
+// [builder] The website generator studio is its own full-screen page (src/builder.html), like Live Charts.
+const HAS_BUILDER = fs.existsSync(path.join(ROOT, 'src/builder.html'));
+if (HAS_BUILDER) write('builder/index.html', fs.readFileSync(path.join(ROOT, 'src/builder.html'), 'utf8').replace(/<meta property="og:[^>]*>\n?/g, '')
+  .replace('</head>', ogMeta({ title: 'AI Website Builder - Make a Website from a Prompt, Free', desc: 'Describe your website and get a complete, editable site with all pages, then download the HTML. Free, no sign-up.', url: SITE + '/builder/', key: 'ai-website-generator', alt: `AI Website Builder on ${cfg.siteName}` }) + '\n</head>')
+  .split('{{SITE}}').join(SITE).split('{{FIREBASE}}').join(JSON.stringify(cfg.firebase && cfg.firebase.apiKey ? cfg.firebase : null)).split('{{BUILDERAPI}}').join(JSON.stringify(cfg.builderApi || '')).split('{{CONTACT}}').join(cfg.contactEmail || ''));
 // The app shell: the interface of the Windows and Android apps (src/appshell.html). It shows the real tool pages in
 // frames, in "app mode" (see site.js). Not for search engines: noindex, and left out of the sitemap.
 {
@@ -1122,7 +1127,7 @@ write('charts/index.html', fs.readFileSync(path.join(ROOT, 'src/charts.html'), '
     .split('{{VSITE}}').join(data.v.site).split('{{VINDEX}}').join(data.v.index).split('{{VFEST}}').join(assetV('assets/festivals.js')).split('{{VFESTCSS}}').join(assetV('assets/festivals.css')).split('{{I18N}}').join(I18N.tag('../', true))
     .split('{{DATA}}').join(JSON.stringify(data).replace(/</g, '\\u003c')))); // i18n: annotate
 }
-const urls = ['', 'charts/', ...tools.map(t => t.slug + '/'), ...pages.filter(p => p.slug !== 'donate').map(p => p.slug + '/')];
+const urls = ['', 'charts/', ...(HAS_BUILDER ? ['builder/'] : []), ...tools.map(t => t.slug + '/'), ...pages.filter(p => p.slug !== 'donate').map(p => p.slug + '/')];
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(u => `  <url><loc>${SITE}/${u}</loc><lastmod>${TODAY}</lastmod></url>`).join('\n')}

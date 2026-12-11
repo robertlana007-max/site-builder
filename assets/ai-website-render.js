@@ -223,7 +223,7 @@
     // type
     var fp = o.fp || pick(r, S0.fp);
     if (!o.fp && RF && RF.font && REF_FP[RF.font]) fp = pick(r, REF_FP[RF.font]);
-    if (spec.font && spec.fontUser) fp = { serif: 's2', mono: 'm1', rounded: 'r1', sans: 'g1', condensed: 'c1', hand: 'hd', fancy: pick(r, ['pf', 'dc', 'ps']), display: pick(r, ['bb', 'an', 'pf']) }[spec.font] || fp;
+    if (spec.font && spec.fontUser) fp = { serif: 's2', mono: 'm2', rounded: 'r1', sans: 'g1', condensed: 'c1', hand: 'hd', fancy: pick(r, ['pf', 'dc', 'ps']), display: pick(r, ['bb', 'an', 'pf']) }[spec.font] || fp;
     D.fp = FP[fp] ? fp : 'g1';
     // tokens
     var rm = pick(r, S0.rads); D.r = Math.round(S0.r * rm); D.rb = S0.rb >= 999 ? 999 : Math.round(S0.rb * rm);
@@ -1086,7 +1086,8 @@
     return '<div class="map"><iframe title="' + esc('Map: ' + place) + '" src="https://www.google.com/maps?q=' + q + '&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div><p><a class="more" href="https://www.google.com/maps/dir/?api=1&amp;destination=' + q + '" target="_blank" rel="noopener">' + esc(ctx.W.b.directions || 'Get directions') + icon('arrow', 'ic sm') + '</a></p>';
   }
   function formHTML(ctx, kind) {
-    var W = ctx.W, c = ctx.c, s = ctx.spec, f = kind, subj = kind === 'rsvp' ? 'RSVP – ' + c.name : (W.m.inquiry || 'Enquiry') + ' – ' + c.name;
+    ctx.forms = (ctx.forms || 0) + 1; // a form can appear on several pages of the one file: ids stay unique
+    var W = ctx.W, c = ctx.c, s = ctx.spec, f = kind + (ctx.forms > 1 ? ctx.forms : ''), subj = kind === 'rsvp' ? 'RSVP – ' + c.name : (W.m.inquiry || 'Enquiry') + ' – ' + c.name;
     var o = '<form class="cf card" data-mailform="' + esc(ctx.email) + '" data-subject="' + esc(subj) + '" action="mailto:' + esc(ctx.email) + '?subject=' + encodeURIComponent(subj) + '" method="post" enctype="text/plain">';
     o += '<div class="fr2"><div class="fr"><label for="' + f + '-name">' + esc(W.f.name) + '</label><input id="' + f + '-name" name="name" required autocomplete="name"></div><div class="fr"><label for="' + f + '-email">' + esc(W.f.email) + '</label><input id="' + f + '-email" name="email" type="email" required autocomplete="email"></div></div>';
     if (kind === 'rsvp') o += '<fieldset class="fr"><legend>' + esc(W.f.attend) + '</legend><label class="rd"><input type="radio" name="attending" value="yes" checked> ' + esc(W.f.yes) + '</label><label class="rd"><input type="radio" name="attending" value="no"> ' + esc(W.f.no) + '</label></fieldset><div class="fr"><label for="' + f + '-guests">' + esc(W.f.guests) + '</label><input id="' + f + '-guests" name="guests" type="number" min="1" max="10" value="1"></div>';
@@ -1164,7 +1165,8 @@
       case 'cta': {
         var v2 = D.v.cta, txt = '<h2 data-e="h">' + esc(W.m.ctaTitle) + '</h2><p>' + esc(fill(W.m.ctaText, c)) + '</p>', go = B(s.wants.donate ? (en ? 'Donate now' : W.b.contact) : c.cta, ctaHref(ctx), 'lg inv');
         if (v2 === 1) return '<div class="ctab card withpic"><div>' + txt + go + '</div>' + pic(ctx, 'cta-0', 'gal', 2, '', 800, 0.7, {}) + '</div>';
-        if (v2 === 3) return '<div class="ctab split"><div>' + txt + '</div><form class="nlf" data-mailform="' + esc(ctx.email) + '" data-subject="Subscribe" action="mailto:' + esc(ctx.email) + '?subject=Subscribe" method="post" enctype="text/plain"><label class="sr" for="cta-email">' + esc(W.f.email) + '</label><input id="cta-email" name="email" type="email" required placeholder="you@example.com"><button class="btn inv" type="submit">' + esc(W.b.subscribe) + '</button></form></div>';
+        var ceid = 'cta-email' + ((ctx.ctaN = (ctx.ctaN || 0) + 1) > 1 ? ctx.ctaN : '');
+        if (v2 === 3) return '<div class="ctab split"><div>' + txt + '</div><form class="nlf" data-mailform="' + esc(ctx.email) + '" data-subject="Subscribe" action="mailto:' + esc(ctx.email) + '?subject=Subscribe" method="post" enctype="text/plain"><label class="sr" for="' + ceid + '">' + esc(W.f.email) + '</label><input id="' + ceid + '" name="email" type="email" required placeholder="you@example.com"><button class="btn inv" type="submit">' + esc(W.b.subscribe) + '</button></form></div>';
         if (v2 === 4) return '<div class="ctab photo"><div class="cbg">' + pic(ctx, 'cta-0', 'hero', 1, '', 1600, 0.45, { sizes: '100vw' }) + '</div><div class="cin">' + txt + go + '</div></div>';
         return '<div class="ctab c' + v2 + '"><div>' + txt + '</div>' + go + '</div>';
       }
@@ -1298,18 +1300,18 @@
     var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
     // theme
     var th = store.get(CFG.key + '-theme'); if (th === 'dark' || th === 'light') root.setAttribute('data-theme', th); else root.setAttribute('data-theme', CFG.mode);
-    $$('#tt').forEach(function (b) { b.setAttribute('aria-pressed', root.getAttribute('data-theme') === 'dark'); b.addEventListener('click', function () { var n = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; root.setAttribute('data-theme', n); store.set(CFG.key + '-theme', n); $$('#tt').forEach(function (x) { x.setAttribute('aria-pressed', n === 'dark'); }); }); });
+    $$('#tt,#tt-l2').forEach(function (b) { b.setAttribute('aria-pressed', root.getAttribute('data-theme') === 'dark'); b.addEventListener('click', function () { var n = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; root.setAttribute('data-theme', n); store.set(CFG.key + '-theme', n); $$('#tt,#tt-l2').forEach(function (x) { x.setAttribute('aria-pressed', n === 'dark'); }); }); });
     // mobile menu
-    $$('#mb').forEach(function (mb) { mb.addEventListener('click', function () { var nav = mb.closest('header').querySelector('#nav'), o = !nav.classList.contains('open'); nav.classList.toggle('open', o); mb.setAttribute('aria-expanded', o); }); });
+    $$('#mb,#mb-l2').forEach(function (mb) { mb.addEventListener('click', function () { var nav = mb.closest('header').querySelector('nav'), o = !nav.classList.contains('open'); nav.classList.toggle('open', o); mb.setAttribute('aria-expanded', o); }); });
     var hdr = d.querySelector('.hdr'); if (hdr) addEventListener('scroll', function () { hdr.classList.toggle('scrolled', scrollY > 8); }, { passive: true });
     // pages (hash routes like #/about, #/p/blue-mug, #/post/hello)
     function show(id, anchor) {
       var pages = $$('.page'); if (!pages.length) return;
       if (!pages.some(function (p) { return p.getAttribute('data-page') === id; })) id = 'home';
       pages.forEach(function (p) { p.hidden = p.getAttribute('data-page') !== id; });
-      $$('#nav a, .ftr a').forEach(function (a) { var on = a.getAttribute('data-nav') === id || a.getAttribute('href') === '#/' + (id === 'home' ? '' : id); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+      $$('#nav a, #nav-l2 a, .ftr a').forEach(function (a) { var on = a.getAttribute('data-nav') === id || a.getAttribute('href') === '#/' + (id === 'home' ? '' : id); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
       var cur = pages.filter(function (p) { return !p.hidden; })[0]; if (cur && cur.getAttribute('data-title')) d.title = cur.getAttribute('data-title');
-      $$('#nav').forEach(function (n) { n.classList.remove('open'); }); $$('#mb').forEach(function (m) { m.setAttribute('aria-expanded', 'false'); });
+      $$('#nav,#nav-l2').forEach(function (n) { n.classList.remove('open'); }); $$('#mb,#mb-l2').forEach(function (m) { m.setAttribute('aria-expanded', 'false'); });
       if (anchor) { var t = d.getElementById(anchor); if (t) { t.scrollIntoView(); return; } }
       scrollTo(0, 0); reveal();
     }
@@ -1317,7 +1319,8 @@
       var h = decodeURIComponent(location.hash || '');
       if (/^#\/?$/.test(h) || !h) return show('home');
       if (h.indexOf('#/') === 0) return show(h.slice(2) || 'home');
-      var el = d.getElementById(h.slice(1)); if (el) { var pg = el.closest('.page'); if (pg && pg.hidden) show(pg.getAttribute('data-page'), h.slice(1)); }
+      var el = d.getElementById(h.slice(1)); if (el) { var pg = el.closest('.page'); if (pg && pg.hidden) show(pg.getAttribute('data-page'), h.slice(1)); return; }
+      if (d.querySelector('.page[data-page="' + h.slice(1).replace(/["\\]/g, '') + '"]')) show(h.slice(1)); // #about works as well as #/about
     }
     if (CFG.pages) { addEventListener('hashchange', route); route(); }
     // entrance animations
@@ -1386,13 +1389,13 @@
     function send(form, msg, via) { var wa = form.getAttribute('data-wa'), em = form.getAttribute('data-email'); if (via === 'wa' && wa) window.open('https://wa.me/' + wa + '?text=' + encodeURIComponent(msg.title + '\n' + msg.body), '_blank', 'noopener'); else location.href = 'mailto:' + em + '?subject=' + encodeURIComponent(msg.title) + '&body=' + encodeURIComponent(msg.body); }
     $$('[data-checkout]').forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); var c = cart(); if (!c.length) { toast(CFG.t.empty); return; } var v = f.closest('[data-cartview]'); var lines = c.map(function (x) { return x.q + ' × ' + x.n + (x.p ? ' — ' + fmt(x.p * x.q) : ''); }); lines.push(CFG.t.total + ': ' + fmt(c.reduce(function (s, x) { return s + x.q * x.p; }, 0))); f.setAttribute('data-wa', v.getAttribute('data-wa')); f.setAttribute('data-email', v.getAttribute('data-email')); send(f, compose(f, lines, CFG.t.order + ' – ' + v.getAttribute('data-biz')), e.submitter && e.submitter.value); }); });
     $$('[data-book]').forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); send(f, compose(f, [], CFG.t.booking + ' – ' + f.getAttribute('data-biz')), e.submitter && e.submitter.value); }); });
-    $$('[data-book-pick]').forEach(function (a) { a.addEventListener('click', function () { var s = d.getElementById('bk-svc'); if (s) s.value = a.getAttribute('data-book-pick'); }); });
+    $$('[data-book-pick]').forEach(function (a) { a.addEventListener('click', function () { var s = (a.closest('.lv') || d).querySelector('[id^="bk-svc"]'); if (s) s.value = a.getAttribute('data-book-pick'); }); });
     $$('[data-mailform]').forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); f.setAttribute('data-email', f.getAttribute('data-mailform')); send(f, compose(f, [], f.getAttribute('data-subject')), 'mail'); }); });
     // language switch
     $$('[data-lang-toggle]').forEach(function (b) { b.addEventListener('click', function () { var lv = $$('.lv'), cur = lv.filter(function (x) { return !x.hidden; })[0], nx = lv[(lv.indexOf(cur) + 1) % lv.length]; lv.forEach(function (x) { x.hidden = x !== nx; }); root.lang = nx.getAttribute('data-lv'); root.dir = nx.getAttribute('data-dir'); store.set(CFG.key + '-lang', root.lang); }); });
     var sl = store.get(CFG.key + '-lang'); if (sl) $$('.lv').forEach(function (x) { if (x.getAttribute('data-lv') === sl) { $$('.lv').forEach(function (y) { y.hidden = y !== x; }); root.lang = sl; root.dir = x.getAttribute('data-dir'); } });
     paint();
-    var yr = d.getElementById('yr'); if (yr) yr.textContent = new Date().getFullYear();
+    $$('#yr,#yr-l2').forEach(function (yr) { yr.textContent = new Date().getFullYear(); });
   }
 
   // ---------- assembling the site ----------
@@ -1480,7 +1483,15 @@
   function scriptCfg(ctx, pages) { var en = ctx.lang === 'en'; return { key: slug(ctx.c.name), mode: ctx.D.mode, pages: pages, cur: ctx.spec.currency || '$', t: { open: en ? 'Open now' : '●', closed: en ? 'Closed now' : '○', empty: en ? 'Your cart is empty.' : '—', added: en ? 'Added {n} to your cart' : '+ {n}', total: en ? 'Total' : 'Σ', order: en ? 'New order' : 'Order', booking: en ? 'Booking request' : 'Booking' } }; }
   function sprite(ctx) { var k = Object.keys(ctx.syms); return k.length ? '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">' + k.map(function (x) { return ctx.syms[x]; }).join('') + '</svg>' : ''; }
   var ASSETS = {};
-  function renderSite(spec0, opts) {
+  // The second-language copy gets its own ids (x -> x-l2) so anchors, labels and ARIA links stay inside that copy.
+  function ownIds(h) {
+    var ids = {}; h.replace(/ id="([^"]+)"/g, function (m, id) { ids[id] = 1; return m; });
+    return h.replace(/ (id|for|aria-controls|aria-labelledby|aria-describedby)="([^"]+)"/g, function (m, at, v) { return ' ' + at + '="' + v.split(' ').map(function (x) { return ids[x] ? x + '-l2' : x; }).join(' ') + '"'; })
+      .replace(/ href="#([^"/][^"]*)"/g, function (m, id) { return ids[id] ? ' href="#' + id + '-l2"' : m; });
+  }
+  // Same spec, same HTML: picture ids restart at every render (versions, downloads and reloads compare equal).
+  function renderSite(spec0, opts) { IMGN = 0; return renderSite0(spec0, opts); }
+  function renderSite0(spec0, opts) {
     opts = opts || {};
     var spec = clone(spec0); if (!spec.design) spec.design = {};
     var ctx = makeCtx(spec, opts), c = ctx.c, t = ctx.t;
@@ -1502,7 +1513,7 @@
       var ctx2 = makeCtx(spec, opts, spec.lang2), ch2 = chrome(ctx2);
       var main2 = ch2.parts.map(function (x, i) { return '<div class="page" data-page="' + esc(x[0]) + '"' + (i ? ' hidden' : '') + '>' + x[1] + '</div>'; }).join('\n') + ch2.extra.map(function (x) { return '<div class="page" data-page="' + esc(x[0]) + '" hidden>' + x[2] + '</div>'; }).join('\n');
       Object.assign(ctx.syms, ctx2.syms);
-      bodyInner = '<div class="lv" data-lv="' + ctx.lang + '" data-dir="' + ctx.W.dir + '">' + bodyInner + '</div><div class="lv" data-lv="' + ctx2.lang + '" data-dir="' + ctx2.W.dir + '" hidden>' + annBar(ctx2) + navHTML(ctx2) + '<main>' + main2 + '</main>' + footerHTML(ctx2) + '</div>';
+      bodyInner = '<div class="lv" data-lv="' + ctx.lang + '" data-dir="' + ctx.W.dir + '">' + bodyInner + '</div><div class="lv" data-lv="' + ctx2.lang + '" data-dir="' + ctx2.W.dir + '" data-l2="1" hidden>' + ownIds(annBar(ctx2) + navHTML(ctx2) + '<main>' + main2 + '</main>' + footerHTML(ctx2)) + '</div>';
     }
     var html = head(ctx, titleOf(''), desc, css, false) + '<body class="st-' + ctx.D.style + '">\n' + skip + '\n' + bodyInner + '\n' + wa + sprite(ctx) + '\n<script>\n' + '(' + siteScript.toString() + ')(' + JSON.stringify(scriptCfg(ctx, true)).replace(/</g, '\\u003c') + ');\n</script>\n</body>\n</html>\n';
     html = I.applyTextEdits(html, spec.textEdits);
@@ -1570,7 +1581,13 @@
     var t = typeOf(spec);
     if (/\b(?:new|another|different|fresh|naya|nayi|dusra|doosra)\s+(?:design|look|style|layout)\b|\bshuffle\b|\bsurprise me\b|\bdesign badlo\b/.test(low)) { var ns = newDesign(spec, spec._recent || [], Date.now()); spec.design = ns.design; return 'made a new design (#' + spec.design.seed + ')'; }
     var sty = /\b(?:make|change|turn|switch|convert|use|bana|banao|kar|karo|do)\b|\bstyle\b|\bjais[aie]\b/.test(low) ? styleFromText(low) : null;
+    if (!sty && /\b(?:colou?rful|vibrant|rang(?:een|in|eela)|bright(?:er)? colou?rs?)\b/.test(low) && !/\b(?:button|font|text)\b/.test(low)) sty = 'playful';
     if (sty && !/\b(?:font|button|photo|image|logo)\b/.test(low)) { spec.design = spec.design || {}; spec.design.o = Object.assign({}, spec.design.o, { style: sty }); delete spec.design.o.hero; delete spec.design.o.fp; spec.styleUser = sty; return 'switched to the ' + STY[sty].label.toLowerCase() + ' style'; }
+    if (/\b(?:one|single|1|ek)[- ]?page\b|\bonepager\b|\blanding page only\b/.test(low) && !/\b(?:add|create|new)\b/.test(low)) {
+      materialize(spec); var hid = 0;
+      spec.site.pages.forEach(function (p) { if (p.kind !== 'home' && p.kind !== 'legal' && !p.util && !p.off) { p.off = 1; hid++; } });
+      return hid ? 'made it a one-page site (' + hid + ' other page' + (hid === 1 ? ' is' : 's are') + ' hidden; say “show the about page” to bring one back; the legal pages stay in the footer)' : null;
+    }
     if (/(?:video|moving|animated|motion)\s*(?:jaisa|jaisi|like|style|wala)?\s*(?:hero|background|banner|bg)|hero.{0,12}video/.test(low)) { spec.design = spec.design || {}; spec.design.o = Object.assign({}, spec.design.o, { hero: 'full' }); spec.heroMotion = true; return 'gave the top banner a full-width moving photo background'; }
     if (/\blogo\b/.test(low) && /\b(?:bigger|larger|bada|bara|barha|increase|big)\b/.test(low)) { spec.design = spec.design || {}; spec.design.logo = Math.min(2, ((spec.design.logo || 1) * 1.3)); return 'made the logo bigger'; }
     if (/\blogo\b/.test(low) && /\b(?:smaller|chhota|chota|decrease|small)\b/.test(low)) { spec.design = spec.design || {}; spec.design.logo = Math.max(0.7, ((spec.design.logo || 1) / 1.3)); return 'made the logo smaller'; }
@@ -1616,6 +1633,9 @@
       if ((m = /\brename\b.*?\bto\s+"?([^"]{2,40})"?$/i.exec(clause)) || (m = /\b(?:ka|ki)\s+naam\s+"?([^"]{2,40})"?\s+(?:rakh|kar)/i.exec(clause))) { pg.title = titleCase(trimPunct(m[1])); return 'renamed the page to ' + pg.title; }
       if (/\bhide\b.*\b(?:menu|nav)|\b(?:menu|nav)\b.*\b(?:se hata|hide|remove)/.test(low)) { pg.nav = 0; return 'hid ' + pg.title + ' from the menu'; }
       if (/\b(?:show|add)\b.*\b(?:menu|nav)\b/.test(low)) { pg.nav = 1; return 'added ' + pg.title + ' to the menu'; }
+      // bring back / hide a whole page ("show the about page", "about page wapas lao", "hide the blog page")
+      if (pg.off && /\b(?:show|bring back|restore|unhide|enable|wapas|dikhao|add)\b/.test(low) && !/\bsection\b/.test(low)) { delete pg.off; if (pg.kind !== 'legal') pg.nav = 1; return 'brought back the ' + pg.title + ' page'; }
+      if (!pg.off && pg.kind !== 'home' && /\b(?:hide|disable|chupa\w*)\b/.test(low) && !/\b(?:menu|nav|section)\b/.test(low)) { pg.off = 1; return 'hid the ' + pg.title + ' page (say “show the ' + pg.title.toLowerCase() + ' page” to bring it back)'; }
       if (pg.kind === 'legal') {
         var nums = clause.match(/\d+/g);
         if (nums && /\b(?:day|days|din)\b/.test(low)) { var nn = +nums[nums.length - 1]; spec.legal = spec.legal || {}; if (pg.legal === 'refund') { if (/hour|ghant/.test(low)) spec.legal.cancel = nn; else spec.legal.days = nn; } else if (pg.legal === 'shipping') spec.legal.shipDays = nn + ' business days'; else spec.legal.days = nn; return 'updated the ' + pg.title + ' to ' + nn + (/hour|ghant/.test(low) ? ' hours' : ' days'); }
@@ -1812,14 +1832,22 @@
     return spec;
   }
   // Design hints that derive() reads (spec.refD), from the engine's reference analysis plus screenshot/crawl facts.
-  var FONT_FEEL = [['serif', /playfair|garamond|georgia|times|merriweather|lora|cormorant|baskerville|dm serif|serif/], ['condensed', /oswald|bebas|anton|condensed|impact|league gothic|archivo narrow/], ['rounded', /nunito|quicksand|varela|comfortaa|fredoka|baloo|rounded/], ['mono', /mono|courier|consolas|menlo/]];
+  var FONT_FEEL = [['serif', /playfair|garamond|georgia|times|merriweather|lora|cormorant|baskerville|dm serif|serif/], ['condensed', /oswald|bebas|anton|condensed|impact|league gothic|archivo narrow/], ['rounded', /nunito(?!\s*sans)|quicksand|varela round|comfortaa|fredoka|baloo|rounded/], ['mono', /mono|courier|consolas|menlo/]];
   function fontFeel(fonts) { var f = (fonts || []).join(' ').toLowerCase().replace(/sans-serif/g, ''); if (!f) return ''; for (var i = 0; i < FONT_FEEL.length; i++) if (FONT_FEEL[i][1].test(f)) return FONT_FEEL[i][0]; return 'sans'; }
+  // Brand colours of a crawled site: the most used saturated colours across its stylesheets, skipping colours that
+  // only belong to rating stars, icons and similar widgets.
+  function crawlColors(site) {
+    var skip = {}; Object.keys((site && site.vars) || {}).forEach(function (k) { if (/rating|star|review|icon|badge|sale|error|success|warning/i.test(k)) skip[String(site.vars[k]).toLowerCase()] = 1; });
+    var list = ((site && site.colors) || []).filter(function (h) { return /^#[0-9a-f]{6}$/i.test(h) && !skip[h.toLowerCase()] && I.sat(h) > 0.3 && I.lum(h) > 0.03 && I.lum(h) < 0.8; });
+    var p = list[0] || '', a = list.filter(function (h) { var d = Math.abs(I.hue(h) - I.hue(p)); return Math.min(d, 360 - d) > 35; })[0] || '';
+    return { primary: p, accent: a };
+  }
   function refDesign(spec, ref, crawl) {
     ref = ref || {}; var c = ref.colors || {};
     var primary = c.primary, accent = c.accent, font = ref.font;
     if (crawl && crawl.site) {
-      var sat = (crawl.site.colors || []).filter(function (h) { return I.sat(h) > 0.3 && I.lum(h) > 0.03 && I.lum(h) < 0.8; });
-      if (!primary && sat[0]) primary = sat[0]; if (!accent && sat[1]) accent = sat[1];
+      var cc = crawlColors(crawl.site);
+      if (cc.primary) { primary = cc.primary; accent = cc.accent || accent; }
       font = fontFeel(crawl.site.fonts) || font;
     }
     spec.refD = { style: ref.style || '', hero: ref.hero || '', nav: ref.nav || '', cols: ref.cols || 0, dark: ref.dark == null ? null : !!ref.dark, font: font || '', primary: primary || '', accent: accent || '' };
@@ -1863,16 +1891,18 @@
     if (r.ok && r.spec !== spec0) {
       var s = r.spec;
       if (JSON.stringify(s.colors) !== JSON.stringify(spec0.colors) && !s.colors.user) s.colors.user = true;
-      if (s.font !== spec0.font) s.fontUser = true;
-      if (s.mode !== spec0.mode) s.modeUser = true;
-      if (s.hero !== spec0.hero) s.heroUser = true;
-      if (s.style !== spec0.style && !s.styleUser) s.styleUser = s.style;
+      // a later choice always wins over one fixed by an earlier edit (design.o)
+      var o = s.design && s.design.o;
+      if (s.font !== spec0.font) { s.fontUser = true; if (o) delete o.fp; }
+      if (s.mode !== spec0.mode) { s.modeUser = true; if (o) delete o.mode; }
+      if (s.hero !== spec0.hero) { s.heroUser = true; if (o) delete o.hero; }
+      if (s.style !== spec0.style) { s.styleUser = s.style; if (o) delete o.style; }
       delete s._sel; delete s._recent;
     }
     return r;
   };
   var API2 = { render: renderSite, derive: derive, signature: signature, signatureOf: signatureOf, newDesign: newDesign, designCount: designCount, designSeed: designSeed, palette: palette, siteOf: siteOf, autoSite: autoSite, ops: OPS, legalDoc: legalDoc, legalInfo: legalInfo,
-    shotAnalyse: shotAnalyse, refFromShot: refFromShot, refDesign: refDesign, refPages: refPages, fontFeel: fontFeel,
+    shotAnalyse: shotAnalyse, crawlColors: crawlColors, refFromShot: refFromShot, refDesign: refDesign, refPages: refPages, fontFeel: fontFeel,
     STY: STY, STY_ORDER: STY_ORDER, PHOTOS: PHOTOS, phUrl: phUrl, EMB: EMB, setFont: function (k, dataUrl) { FONT_DATA[k] = dataUrl; }, setAssets: function (a) { ASSETS = a || {}; }, okToHex: okToHex, hexToOk: hexToOk, contrast: contrast, styleFromText: styleFromText, isShop: function (spec) { return isShop(typeOf(spec)); } };
   A.R = API2; G.AISiteR = API2;
   if (typeof module === 'object' && module.exports) module.exports = API2;

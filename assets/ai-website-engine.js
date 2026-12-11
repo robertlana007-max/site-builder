@@ -2028,7 +2028,7 @@
     var fams = (css.match(/font-family\s*:\s*([^;}]+)/gi) || []).join(' ').toLowerCase();
     if (/playfair|garamond|georgia|times|merriweather|lora|cormorant|libre baskerville|dm serif|(?:^|[\s,'"])serif/.test(fams.replace(/sans-serif/g, ''))) out.font = 'serif';
     else if (/oswald|bebas|anton|condensed|impact|league gothic/.test(fams)) out.font = 'condensed';
-    else if (/nunito|quicksand|varela|comfortaa|fredoka|baloo|rounded/.test(fams)) out.font = 'rounded';
+    else if (/nunito(?!\s*sans)|quicksand|varela round|comfortaa|fredoka|baloo|rounded/.test(fams)) out.font = 'rounded';
     else if (/mono|courier|consolas|menlo/.test(fams)) out.font = 'mono';
     else if (fams) out.font = 'sans';
     var rad = []; css.replace(/([^{}]*){([^}]*)}/g, function (all, sel, body) { if (/btn|button|cta/i.test(sel)) { var r = /border-radius\s*:\s*([\d.]+)(px|rem|em|%)?/i.exec(body); if (r) rad.push(r[2] === '%' ? 50 : parseFloat(r[1]) * (/r?em/.test(r[2] || '') ? 16 : 1)); } return all; });
